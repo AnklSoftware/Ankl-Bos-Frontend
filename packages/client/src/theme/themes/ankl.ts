@@ -119,9 +119,13 @@ export const anklDarkTheme: IThemeRGB = {
   'rgb-link-inline': '96 165 250', // #60a5fa
 
   // Borders
-  'rgb-border-light': '30 43 71', // #1e2b47
-  'rgb-border-medium': '37 52 84', // #253454
-  'rgb-border-heavy': '54 72 110', // #36486e
+  // Lifted a step off the navy canvas so panel edges and the composer outline
+  // actually read in dark mode: on #0b1221 the previous values measured ~1.3-2.0:1,
+  // fainter than LibreChat's own dark borders. These keep the navy hue but clear a
+  // visible separator (light ~1.7:1, medium ~2.3:1), with heavy over the 3:1 UI floor.
+  'rgb-border-light': '44 60 92', // #2c3c5c
+  'rgb-border-medium': '58 78 116', // #3a4e74
+  'rgb-border-heavy': '82 104 146', // #526892
 };
 
 /**
