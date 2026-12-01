@@ -8,6 +8,7 @@ import {
   TwoFactorSetupScreen,
   RequestPasswordReset,
 } from '~/components/Auth';
+import { ANKL_FEATURES } from '~/components/Ankl/ComingSoon'; // [ANKL overlay]
 import { OAuthSuccess, OAuthError } from '~/components/OAuth';
 import { AuthContextProvider } from '~/hooks/AuthContext';
 import { importWithRecovery } from '~/lib/assets/lazy';
@@ -68,6 +69,12 @@ const loadSearch = () =>
 
 const loadMarketplace = () =>
   importWithRecovery(() => import('./Marketplace')).then((m) => ({ Component: m.default }));
+
+/** [ANKL overlay] Static "coming soon" page for the ANKL_BOS Muse-spine nav. */
+const loadComingSoon = () =>
+  importWithRecovery(() => import('~/components/Ankl/ComingSoon')).then((m) => ({
+    Component: m.default,
+  }));
 
 const baseEl = document.querySelector('base');
 const baseHref = baseEl?.getAttribute('href') || '/';
@@ -219,6 +226,11 @@ export const router = createBrowserRouter(
                   path: 'agents/:category',
                   lazy: loadMarketplace,
                 },
+                /** [ANKL overlay] Coming-soon routes for the Muse-spine nav. */
+                ...ANKL_FEATURES.map((feature) => ({
+                  path: feature.path,
+                  lazy: loadComingSoon,
+                })),
               ],
             },
           ],
