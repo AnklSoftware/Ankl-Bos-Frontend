@@ -255,7 +255,10 @@ const writeStorage = (key: string, value?: string): void => {
 
 const getInitialTheme = (): AppearanceMode => {
   const stored = readStorage(THEME_KEY);
-  return stored && isAppearanceMode(stored) ? stored : 'system';
+  // [ANKL overlay] Dark is the ANKL_BOS default: an unset or unrecognised choice
+  // resolves to 'dark' rather than 'system'. A user's explicit later choice still
+  // persists and wins. Kept in sync with the first-paint fallback in client/index.html.
+  return stored && isAppearanceMode(stored) ? stored : 'dark';
 };
 
 const getStoredThemeState = (): InitialThemeState => {

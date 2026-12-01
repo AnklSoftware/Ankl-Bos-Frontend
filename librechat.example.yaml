@@ -216,7 +216,11 @@ projects:
 
 # Custom interface configuration
 interface:
-  customWelcome: 'Welcome to LibreChat! Enjoy your experience.'
+  # [ANKL overlay] Apply the ANKL_BOS brand theme (Dark Navy / Light Grey / White)
+  # to every user. Defined in packages/client/src/theme/themes/ankl.ts and registered
+  # as a bundled theme name; see BRANDING.md. Dark mode is the first-visit default.
+  theme: ankl
+  customWelcome: 'Welcome to ANKL_BOS. Ask BOS anything about your company.'
   # What heads the welcome screen when an agent, assistant or model spec is selected (default: entity).
   # 'entity' shows its name and icon; 'greeting' shows the time-of-day greeting (or customWelcome) with
   # the user's name and no icon, for deployments where the header selector already shows the agent.
