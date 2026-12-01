@@ -8,7 +8,6 @@ import type { TEndpointsConfig } from 'librechat-data-provider';
 import type { NavLink } from '~/common';
 import { useGetEndpointsQuery, useGetStartupConfig, useInsightsAccessQuery } from '~/data-provider';
 import ConversationsSection from '~/components/UnifiedSidebar/ConversationsSection';
-import { ANKL_FEATURES } from '~/components/Ankl/ComingSoon'; // [ANKL overlay]
 import useSideNavLinks from '~/hooks/Nav/useSideNavLinks';
 import { getRoutePanelLinks } from './routePanels';
 import { useAuthContext } from '~/hooks';
@@ -78,26 +77,11 @@ export default function useUnifiedSidebarLinks() {
       Component: ConversationsSection,
     };
 
-    /** [ANKL overlay] The ANKL_BOS "Muse spine" as coming-soon nav entries
-     * (Master Plan §2.2/§2.3). Each navigates to a static ComingSoon route; no
-     * data or logic. Always shown so the shell communicates the full product. */
-    const anklLinks: NavLink[] = ANKL_FEATURES.map((feature) => ({
-      title: feature.label,
-      label: '',
-      icon: feature.icon,
-      id: `ankl-${feature.path}`,
-      onClick: () => {
-        if (location.pathname !== `/${feature.path}`) {
-          navigate(`/${feature.path}`);
-        }
-      },
-    }));
-
     if (
       !insightsFeatureEnabled ||
       (!isInsightsRoute && !isInsightsAccessLoading && insightsAccess?.access !== true)
     ) {
-      return [conversationLink, ...sideNavLinks, ...anklLinks];
+      return [conversationLink, ...sideNavLinks];
     }
 
     const insightsLink: NavLink = {
@@ -116,7 +100,7 @@ export default function useUnifiedSidebarLinks() {
     const nextLinks = [...sideNavLinks];
     nextLinks.splice(mcpIndex >= 0 ? mcpIndex + 1 : nextLinks.length, 0, insightsLink);
 
-    return [conversationLink, ...nextLinks, ...anklLinks];
+    return [conversationLink, ...nextLinks];
   }, [
     insightsAccess?.access,
     insightsFeatureEnabled,
