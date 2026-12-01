@@ -13,10 +13,12 @@
  * zero" rules.
  */
 import { useState } from 'react';
-import { LayoutGrid, BarChart3, BookOpen, Info } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { LayoutGrid, BarChart3, BookOpen, Info, Loader2, AlertTriangle } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { MOCK_SPACES, mockSeries } from './fixtures/spaces';
 import type { Space, Widget } from './fixtures/spaces';
+import { ANKL_LIVE, getSpaces, renderSpace, useAsync } from './api/anklClient';
 
 function formatDate(iso: string): string {
   try {
@@ -170,11 +172,16 @@ function SpaceCard({
   );
 }
 
-export default function SpacesView() {
-  const [selectedId, setSelectedId] = useState<string | null>(MOCK_SPACES[0]?.id ?? null);
-  const selected = MOCK_SPACES.find((s) => s.id === selectedId) ?? null;
-  const selectedWidget = selected?.widgets[0] ?? null;
-
+/** Shared page chrome around the Spaces master/detail layout. */
+function SpacesShell({
+  list,
+  detail,
+  footer,
+}: {
+  list: ReactNode;
+  detail: ReactNode;
+  footer: string;
+}) {
   return (
     <div className="bg-surface-primary text-text-primary flex h-full w-full min-w-0 flex-col overflow-y-auto p-6">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
@@ -192,40 +199,203 @@ export default function SpacesView() {
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
           <div className="flex flex-col gap-3" aria-label="Saved spaces">
-            {MOCK_SPACES.map((space) => (
-              <SpaceCard
-                key={space.id}
-                space={space}
-                selected={space.id === selectedId}
-                onSelect={() => setSelectedId(space.id)}
-              />
-            ))}
+            {list}
           </div>
 
           <div className="border-border-medium bg-surface-secondary flex min-h-[20rem] flex-col gap-5 rounded-2xl border p-6">
-            {selected && selectedWidget ? (
-              <>
-                <div className="border-border-medium flex flex-col gap-1 border-b pb-4">
-                  <span className="text-text-tertiary text-xs tracking-wide uppercase">
-                    {widgetKindLabel(selectedWidget)} · re-runs on open
-                  </span>
-                  <h2 className="text-lg font-semibold">{selected.name}</h2>
-                  <span className="text-text-tertiary text-xs">
-                    v{selected.version} · owner_only · updated {formatDate(selected.updated_at)}
-                  </span>
-                </div>
-                <WidgetRenderer widget={selectedWidget} />
-              </>
-            ) : (
-              <div className="text-text-tertiary flex flex-1 items-center justify-center text-sm">
-                Select a Space to preview it.
-              </div>
-            )}
+            {detail}
           </div>
         </div>
 
-        <p className="text-text-tertiary text-xs">ANKL_BOS · preview · sample data</p>
+        <p className="text-text-tertiary text-xs">{footer}</p>
       </div>
     </div>
   );
+}
+
+/** Centered status block (loading / error / empty) for the detail or list panes. */
+function StatusBlock({
+  icon: Icon,
+  spinning,
+  children,
+}: {
+  icon: LucideIcon;
+  spinning?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className="text-text-tertiary flex flex-1 flex-col items-center justify-center gap-2 py-10 text-sm">
+      <Icon className={`h-5 w-5 ${spinning ? 'animate-spin' : ''}`} aria-hidden="true" />
+      <span>{children}</span>
+    </div>
+  );
+}
+
+/** Fixture-backed Spaces view — the CSS-bar placeholder, unchanged behavior. */
+function SpacesViewFixture() {
+  const [selectedId, setSelectedId] = useState<string | null>(MOCK_SPACES[0]?.id ?? null);
+  const selected = MOCK_SPACES.find((s) => s.id === selectedId) ?? null;
+  const selectedWidget = selected?.widgets[0] ?? null;
+
+  return (
+    <SpacesShell
+      footer="ANKL_BOS · preview · sample data"
+      list={MOCK_SPACES.map((space) => (
+        <SpaceCard
+          key={space.id}
+          space={space}
+          selected={space.id === selectedId}
+          onSelect={() => setSelectedId(space.id)}
+        />
+      ))}
+      detail={
+        selected && selectedWidget ? (
+          <>
+            <div className="border-border-medium flex flex-col gap-1 border-b pb-4">
+              <span className="text-text-tertiary text-xs tracking-wide uppercase">
+                {widgetKindLabel(selectedWidget)} · re-runs on open
+              </span>
+              <h2 className="text-lg font-semibold">{selected.name}</h2>
+              <span className="text-text-tertiary text-xs">
+                v{selected.version} · owner_only · updated {formatDate(selected.updated_at)}
+              </span>
+            </div>
+            <WidgetRenderer widget={selectedWidget} />
+          </>
+        ) : (
+          <div className="text-text-tertiary flex flex-1 items-center justify-center text-sm">
+            Select a Space to preview it.
+          </div>
+        )
+      }
+    />
+  );
+}
+
+/**
+ * Live detail pane: re-runs the selected Space on the server and renders the
+ * returned chart `html` as-is in a sandboxed iframe. React never parses or
+ * recomputes the numbers inside the HTML (presentational transport only).
+ */
+function LiveSpaceDetail({ space }: { space: Space }) {
+  const widget = space.widgets[0] ?? null;
+  const chartType = widget?.chart_type ?? 'bar';
+  const { data, loading, error } = useAsync(
+    () => renderSpace(space.id, chartType),
+    [space.id, chartType],
+  );
+
+  return (
+    <>
+      <div className="border-border-medium flex flex-col gap-1 border-b pb-4">
+        <span className="text-text-tertiary text-xs tracking-wide uppercase">
+          {widget ? widgetKindLabel(widget) : 'Space'} · re-runs on open
+        </span>
+        <h2 className="text-lg font-semibold">{space.name}</h2>
+        <span className="text-text-tertiary text-xs">
+          v{space.version} · owner_only · updated {formatDate(space.updated_at)}
+        </span>
+      </div>
+
+      {loading && (
+        <StatusBlock icon={Loader2} spinning>
+          Re-running this Space as you…
+        </StatusBlock>
+      )}
+      {!loading && error && (
+        <StatusBlock icon={AlertTriangle}>Could not render this Space. {error.message}</StatusBlock>
+      )}
+      {!loading && !error && data && (
+        <div className="flex flex-col gap-4">
+          <iframe
+            sandbox=""
+            srcDoc={data.html}
+            title={`${space.name} chart`}
+            className="border-border-medium bg-surface-primary h-80 w-full rounded-lg border"
+          />
+          <div className="border-border-medium text-text-tertiary flex items-start gap-2 rounded-lg border border-dashed p-3 text-xs">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Re-runs as you, the viewer — numbers come from the server, never the model.</span>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Live Spaces view — list + detail loaded from the BFF. */
+function SpacesViewLive() {
+  const { data, loading, error } = useAsync(getSpaces, []);
+  const spaces = data ?? [];
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = spaces.find((s) => s.id === selectedId) ?? spaces[0] ?? null;
+
+  if (loading) {
+    return (
+      <SpacesShell
+        footer="ANKL_BOS · live"
+        list={
+          <StatusBlock icon={Loader2} spinning>
+            Loading Spaces…
+          </StatusBlock>
+        }
+        detail={
+          <StatusBlock icon={Loader2} spinning>
+            Loading Spaces…
+          </StatusBlock>
+        }
+      />
+    );
+  }
+
+  if (error) {
+    return (
+      <SpacesShell
+        footer="ANKL_BOS · live"
+        list={<StatusBlock icon={AlertTriangle}>Could not load Spaces.</StatusBlock>}
+        detail={<StatusBlock icon={AlertTriangle}>{error.message}</StatusBlock>}
+      />
+    );
+  }
+
+  if (spaces.length === 0) {
+    return (
+      <SpacesShell
+        footer="ANKL_BOS · live"
+        list={<StatusBlock icon={LayoutGrid}>No saved Spaces yet.</StatusBlock>}
+        detail={
+          <div className="text-text-tertiary flex flex-1 items-center justify-center text-sm">
+            Save a Space to see it here.
+          </div>
+        }
+      />
+    );
+  }
+
+  return (
+    <SpacesShell
+      footer="ANKL_BOS · live"
+      list={spaces.map((space) => (
+        <SpaceCard
+          key={space.id}
+          space={space}
+          selected={space.id === (selected?.id ?? null)}
+          onSelect={() => setSelectedId(space.id)}
+        />
+      ))}
+      detail={
+        selected ? (
+          <LiveSpaceDetail space={selected} />
+        ) : (
+          <div className="text-text-tertiary flex flex-1 items-center justify-center text-sm">
+            Select a Space to preview it.
+          </div>
+        )
+      }
+    />
+  );
+}
+
+export default function SpacesView() {
+  return ANKL_LIVE ? <SpacesViewLive /> : <SpacesViewFixture />;
 }

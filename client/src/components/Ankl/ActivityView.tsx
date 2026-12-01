@@ -27,10 +27,13 @@ import {
   XCircle,
   CornerDownRight,
   Clock,
+  Loader2,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { MOCK_ACTIVITY } from './fixtures/activity';
 import type { ActivityRecord, ActivityStep, DataState } from './fixtures/activity';
+import { ANKL_LIVE, getActivity, useAsync } from './api/anklClient';
 
 /** Icon per step_type, falling back to a neutral marker. */
 function stepIcon(stepType: string): LucideIcon {
@@ -233,8 +236,8 @@ function ResultBadge({ result }: { result: string }) {
   );
 }
 
-export default function ActivityView() {
-  const record: ActivityRecord = MOCK_ACTIVITY;
+/** Presentational trail for a single ActivityRecord (live or fixture). */
+function ActivityTrail({ record }: { record: ActivityRecord }) {
   const steps = [...record.steps].sort((a, b) => a.sequence - b.sequence);
 
   return (
@@ -284,4 +287,47 @@ export default function ActivityView() {
       </div>
     </div>
   );
+}
+
+/** Centered status block (loading / error) matching the surface chrome. */
+function ActivityStatus({ spinning, children }: { spinning?: boolean; children: ReactNode }) {
+  const Icon = spinning ? Loader2 : AlertTriangle;
+  return (
+    <div className="bg-surface-primary text-text-primary flex h-full w-full min-w-0 flex-col overflow-y-auto p-6">
+      <div className="text-text-tertiary mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center gap-2 py-16 text-sm">
+        <Icon className={`h-5 w-5 ${spinning ? 'animate-spin' : ''}`} aria-hidden="true" />
+        <span>{children}</span>
+      </div>
+    </div>
+  );
+}
+
+/** Live loader: fetches the record for `traceId`, falls back to fixture on error. */
+function ActivityViewLive({ traceId }: { traceId: string }) {
+  const { data, loading, error } = useAsync(() => getActivity(traceId), [traceId]);
+
+  if (loading) {
+    return <ActivityStatus spinning>Loading activity…</ActivityStatus>;
+  }
+  if (error || !data) {
+    // Fall back to the fixture so the surface still renders something readable.
+    return <ActivityTrail record={MOCK_ACTIVITY} />;
+  }
+  return <ActivityTrail record={data} />;
+}
+
+/**
+ * Activity surface entry point. Accepts an optional `traceId`: when live AND a
+ * trace is provided, it loads that request's record from the BFF. Otherwise it
+ * renders the MOCK_ACTIVITY fixture.
+ *
+ * NOTE: standalone/live Activity needs a per-answer trace source to hand us a
+ * traceId. That wiring (answer → trace_id) is not available yet, so with no
+ * traceId this surface falls back to the fixture — the default render is unchanged.
+ */
+export default function ActivityView({ traceId }: { traceId?: string } = {}) {
+  if (ANKL_LIVE && traceId) {
+    return <ActivityViewLive traceId={traceId} />;
+  }
+  return <ActivityTrail record={MOCK_ACTIVITY} />;
 }
