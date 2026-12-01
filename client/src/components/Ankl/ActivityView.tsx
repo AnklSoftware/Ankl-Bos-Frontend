@@ -1,0 +1,287 @@
+/**
+ * [ANKL overlay] Activity surface — the "How BOS got this" view (ANKL_BOS Master
+ * Plan §2.6 "Show the work"; guiding principle 10; Audit Event Contract "Activity
+ * record", decision D1).
+ *
+ * A *presentational* trail that renders MOCK fixture data only: no fetch, no
+ * business logic, no real numbers. It projects an ActivityRecord (a read-only view
+ * of one request's audit events) into an ordered, readable step list. The record
+ * carries no numbers from the model — every value is shown as a *state*, so
+ * `missing` reads as "missing" (never zero) and `restricted` reads as a locked
+ * state (never a value). Self-scoped: a user sees only their own activity.
+ *
+ * Strictly static and self-contained — it imports only from within this fork and
+ * honours the plan's "never present the unbuilt as real / never treat missing as
+ * zero" rules.
+ */
+import {
+  Activity as ActivityIcon,
+  Database,
+  BookOpen,
+  RefreshCw,
+  LayoutGrid,
+  CircleHelp,
+  Lock,
+  CheckCircle2,
+  AlertTriangle,
+  XCircle,
+  CornerDownRight,
+  Clock,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import { MOCK_ACTIVITY } from './fixtures/activity';
+import type { ActivityRecord, ActivityStep, DataState } from './fixtures/activity';
+
+/** Icon per step_type, falling back to a neutral marker. */
+function stepIcon(stepType: string): LucideIcon {
+  switch (stepType) {
+    case 'query':
+      return Database;
+    case 'lookup_reference':
+      return BookOpen;
+    case 'sync':
+      return RefreshCw;
+    case 'render_dashboard':
+      return LayoutGrid;
+    default:
+      return CircleHelp;
+  }
+}
+
+/** Human label for a step_type. */
+function stepLabel(stepType: string): string {
+  switch (stepType) {
+    case 'query':
+      return 'Query';
+    case 'lookup_reference':
+      return 'Reference lookup';
+    case 'sync':
+      return 'Source sync';
+    case 'render_dashboard':
+      return 'Render dashboard';
+    default:
+      return stepType;
+  }
+}
+
+function formatTimestamp(iso: string): string {
+  try {
+    return new Date(iso).toLocaleString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+  } catch {
+    return iso;
+  }
+}
+
+/** Human-readable duration, e.g. 1240 -> "1.2s", 820 -> "820ms". */
+function formatDuration(ms: number): string {
+  if (ms < 1000) {
+    return `${ms}ms`;
+  }
+  return `${(ms / 1000).toFixed(1)}s`;
+}
+
+/**
+ * Tone classes per data state. Each is a *state*, not a number: `missing` is a
+ * muted chip (clearly not zero) and `restricted` is a locked chip (a masked value,
+ * never shown). These intentionally do not look like metric values.
+ */
+const STATE_TONE: Record<DataState, string> = {
+  present: 'border-brand-purple/40 bg-brand-purple/10 text-brand-purple',
+  zero: 'border-border-medium bg-surface-tertiary text-text-secondary',
+  missing: 'border-border-light bg-surface-tertiary text-text-tertiary',
+  stale: 'border-border-medium bg-surface-tertiary text-text-secondary',
+  partial: 'border-border-medium bg-surface-tertiary text-text-secondary',
+  restricted: 'border-border-medium bg-surface-tertiary text-text-tertiary',
+};
+
+/** Short, explicit meaning per state so "missing" and "restricted" never read as a value. */
+const STATE_TITLE: Record<DataState, string> = {
+  present: 'Present — a real value was found',
+  zero: 'Zero — a genuine zero value (not missing)',
+  missing: 'Missing — no value on file (not zero)',
+  stale: 'Stale — value is older than its freshness window',
+  partial: 'Partial — some records are incomplete',
+  restricted: 'Restricted — masked; you are not authorized to see this value',
+};
+
+function DataStateBadge({ state }: { state: DataState }) {
+  const tone = STATE_TONE[state] ?? STATE_TONE.missing;
+  const locked = state === 'restricted';
+  return (
+    <span
+      title={STATE_TITLE[state] ?? state}
+      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium tracking-wide ${tone}`}
+    >
+      {locked && <Lock className="h-3 w-3" aria-hidden="true" />}
+      {state}
+    </span>
+  );
+}
+
+/** Icon + tone for a per-step or overall outcome. */
+function outcomeVisual(outcome: string): { Icon: LucideIcon; className: string } {
+  const normalized = outcome.toLowerCase();
+  if (normalized.startsWith('success')) {
+    return { Icon: CheckCircle2, className: 'text-brand-purple' };
+  }
+  if (normalized.startsWith('partial')) {
+    return { Icon: AlertTriangle, className: 'text-text-secondary' };
+  }
+  if (normalized.startsWith('error')) {
+    return { Icon: XCircle, className: 'text-text-secondary' };
+  }
+  return { Icon: CheckCircle2, className: 'text-text-tertiary' };
+}
+
+function StepMeta({ step }: { step: ActivityStep }) {
+  const items: { label: string; value: string }[] = [];
+  if (step.metric_version) {
+    items.push({ label: 'metric', value: step.metric_version });
+  }
+  if (step.reference_version) {
+    items.push({ label: 'reference', value: step.reference_version });
+  }
+  if (step.sync_time) {
+    items.push({ label: 'synced', value: formatTimestamp(step.sync_time) });
+  }
+  if (items.length === 0) {
+    return null;
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {items.map((item) => (
+        <span key={item.label} className="text-text-tertiary text-[11px]">
+          <span className="uppercase tracking-wide opacity-70">{item.label} </span>
+          <span className="font-medium tabular-nums">{item.value}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function StepRow({ step }: { step: ActivityStep }) {
+  const Icon = stepIcon(step.step_type);
+  const nested = step.parent_sequence != null;
+  const { Icon: OutcomeIcon, className: outcomeClass } = outcomeVisual(step.outcome);
+
+  return (
+    <li className={`flex gap-3 ${nested ? 'ml-6 md:ml-9' : ''}`}>
+      {nested && (
+        <CornerDownRight
+          className="text-text-tertiary mt-3 h-4 w-4 shrink-0"
+          aria-hidden="true"
+        />
+      )}
+      <div className="border-border-medium bg-surface-secondary flex w-full flex-col gap-2.5 rounded-xl border p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="text-brand-purple bg-surface-tertiary flex h-9 w-9 shrink-0 items-center justify-center rounded-lg">
+              <Icon className="h-4.5 w-4.5" aria-hidden="true" />
+            </div>
+            <div className="flex flex-col">
+              <span className="text-text-primary text-sm font-semibold">
+                {stepLabel(step.step_type)}
+              </span>
+              <span className="text-text-tertiary text-[11px] tracking-wide uppercase">
+                Step {step.sequence}
+                {nested ? ` · from step ${step.parent_sequence}` : ''}
+              </span>
+            </div>
+          </div>
+          <span className={`flex items-center gap-1 text-[11px] font-medium ${outcomeClass}`}>
+            <OutcomeIcon className="h-3.5 w-3.5" aria-hidden="true" />
+            {step.outcome}
+          </span>
+        </div>
+
+        <p className="text-text-secondary text-sm leading-relaxed">{step.summary}</p>
+
+        {step.data_states.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5" aria-label="Data states encountered">
+            {step.data_states.map((state) => (
+              <DataStateBadge key={state} state={state} />
+            ))}
+          </div>
+        )}
+
+        <StepMeta step={step} />
+
+        <div className="text-text-tertiary flex items-center gap-1.5 text-[11px]">
+          <Clock className="h-3 w-3" aria-hidden="true" />
+          {formatTimestamp(step.timestamp)}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function ResultBadge({ result }: { result: string }) {
+  const { Icon, className } = outcomeVisual(result);
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-xs font-medium ${className} border-current/40`}
+    >
+      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+      {result}
+    </span>
+  );
+}
+
+export default function ActivityView() {
+  const record: ActivityRecord = MOCK_ACTIVITY;
+  const steps = [...record.steps].sort((a, b) => a.sequence - b.sequence);
+
+  return (
+    <div className="bg-surface-primary text-text-primary flex h-full w-full min-w-0 flex-col overflow-y-auto p-6">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+        <header className="flex items-start gap-4">
+          <div className="text-brand-purple bg-surface-secondary border-border-medium flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border">
+            <ActivityIcon className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <h1 className="text-2xl font-semibold">How BOS got this</h1>
+            <p className="text-text-secondary text-sm leading-relaxed">
+              The steps BOS took to answer, in order — every value shown as its state, never a
+              number.
+            </p>
+          </div>
+        </header>
+
+        <div className="border-border-medium bg-surface-secondary flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border p-4">
+          <ResultBadge result={record.result} />
+          <span className="text-text-secondary text-sm">
+            <span className="text-text-tertiary">Took </span>
+            <span className="font-medium tabular-nums">{formatDuration(record.duration_ms)}</span>
+          </span>
+          <span className="text-text-secondary text-sm">
+            <span className="text-text-tertiary">Requested </span>
+            <span className="font-medium tabular-nums">
+              {formatTimestamp(record.requested_at)}
+            </span>
+          </span>
+          <span className="text-text-tertiary ml-auto text-[11px] tracking-wide uppercase">
+            {steps.length} step{steps.length === 1 ? '' : 's'}
+          </span>
+        </div>
+
+        <ol className="flex flex-col gap-3">
+          {steps.map((step) => (
+            <StepRow key={step.sequence} step={step} />
+          ))}
+        </ol>
+
+        <footer className="border-border-medium text-text-tertiary flex flex-col gap-1 border-t pt-4 text-xs">
+          <span>Derived from the audit trail — the trail and the audit log always agree.</span>
+          <span>You see only your own activity.</span>
+          <span className="mt-1 opacity-70">ANKL_BOS · preview · sample data</span>
+        </footer>
+      </div>
+    </div>
+  );
+}
