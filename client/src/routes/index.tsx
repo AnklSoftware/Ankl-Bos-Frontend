@@ -76,6 +76,32 @@ const loadComingSoon = () =>
     Component: m.default,
   }));
 
+/** [ANKL overlay] MVP surfaces — real views (fixture-backed) replacing the stubs. */
+const loadSpacesView = () =>
+  importWithRecovery(() => import('~/components/Ankl/SpacesView')).then((m) => ({
+    Component: m.default,
+  }));
+const loadActivityView = () =>
+  importWithRecovery(() => import('~/components/Ankl/ActivityView')).then((m) => ({
+    Component: m.default,
+  }));
+const loadIdeasView = () =>
+  importWithRecovery(() => import('~/components/Ankl/IdeasView')).then((m) => ({
+    Component: m.default,
+  }));
+/** [ANKL overlay] Dev-only unauthenticated gallery of the MVP surfaces. */
+const loadDevSurfaces = () =>
+  importWithRecovery(() => import('~/components/Ankl/DevSurfacesGallery')).then((m) => ({
+    Component: m.default,
+  }));
+
+/** [ANKL overlay] Paths whose coming-soon stub is now a real fixture-backed view. */
+const ANKL_SURFACE_LOADERS: Record<string, typeof loadComingSoon> = {
+  spaces: loadSpacesView,
+  activity: loadActivityView,
+  ideas: loadIdeasView,
+};
+
 const baseEl = document.querySelector('base');
 const baseHref = baseEl?.getAttribute('href') || '/';
 
@@ -96,6 +122,17 @@ export const router = createBrowserRouter(
       element: <ShareEntry />,
       errorElement: <RouteErrorBoundary />,
     },
+    /** [ANKL overlay] Dev-only preview of the MVP surfaces (no auth), for verification.
+     *  Gated to dev builds via import.meta.env.DEV — never registered in production. */
+    ...(import.meta.env.DEV
+      ? [
+          {
+            path: 'ankl-dev/surfaces',
+            lazy: loadDevSurfaces,
+            errorElement: <RouteErrorBoundary />,
+          },
+        ]
+      : []),
     {
       path: 'oauth',
       errorElement: <RouteErrorBoundary />,
@@ -226,10 +263,10 @@ export const router = createBrowserRouter(
                   path: 'agents/:category',
                   lazy: loadMarketplace,
                 },
-                /** [ANKL overlay] Coming-soon routes for the Muse-spine nav. */
+                /** [ANKL overlay] Muse-spine routes: real views where built, else coming-soon. */
                 ...ANKL_FEATURES.map((feature) => ({
                   path: feature.path,
-                  lazy: loadComingSoon,
+                  lazy: ANKL_SURFACE_LOADERS[feature.path] ?? loadComingSoon,
                 })),
               ],
             },
