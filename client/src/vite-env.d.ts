@@ -4,6 +4,8 @@ interface ImportMetaEnv {
   readonly VITE_ENABLE_LOGGER: string;
   readonly VITE_LOGGER_FILTER: string;
   readonly VITE_FLAT_THREAD: string;
+  /** [ANKL overlay] '1' turns on live BFF mode for the ANKL surfaces; otherwise fixtures. */
+  readonly VITE_ANKL_LIVE: string;
   // Add other env variables here
 }
 
