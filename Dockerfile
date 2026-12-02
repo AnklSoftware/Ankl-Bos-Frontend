@@ -59,9 +59,13 @@ RUN \
 COPY --chown=node:node . .
 
 ARG VITE_MCP_SANDBOX_URL=
+# [ANKL overlay] Build-time flag: VITE_ANKL_LIVE=1 makes the Spaces/Activity/Ideas
+# surfaces call the live /api/ankl BFF instead of their fixtures. Baked into the
+# client bundle (Vite build-time). CI sets it for the demo image; unset = fixtures.
+ARG VITE_ANKL_LIVE=
 RUN \
     # React client build with configurable memory
-    NODE_OPTIONS="--max-old-space-size=${NODE_MAX_OLD_SPACE_SIZE}" npm run frontend && \
+    NODE_OPTIONS="--max-old-space-size=${NODE_MAX_OLD_SPACE_SIZE}" VITE_ANKL_LIVE="${VITE_ANKL_LIVE}" npm run frontend && \
     npm prune --omit=dev --no-audit --no-fund && \
     npm cache clean --force
 
