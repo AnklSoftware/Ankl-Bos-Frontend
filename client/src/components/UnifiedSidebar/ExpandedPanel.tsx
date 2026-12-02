@@ -1,5 +1,5 @@
-import { memo, useCallback, Suspense } from 'react';
-import { SquarePen } from 'lucide-react';
+import { memo, useCallback, Suspense, useState } from 'react';
+import { SquarePen, Wrench, ChevronDown, ChevronRight } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import { Skeleton, Sidebar, Button, TooltipAnchor } from '@librechat/client';
 import type { NavLink } from '~/common';
@@ -13,6 +13,13 @@ import { lazyWithRecovery } from '~/lib/assets/lazy';
 import { useLocalize } from '~/hooks';
 
 const AccountSettings = lazyWithRecovery(() => import('~/components/Nav/AccountSettings'));
+
+// [ANKL overlay] A PAGE navigates to its own page (no in-sidebar Component panel) and
+// keeps a prominent, recognizable icon — Spaces, Library, Ideas, Activity, Feed,
+// Decisions, Goals, Insights. A MENU-ITEM opens a side panel (has a `Component`:
+// Chat-history, MCP Servers, Prompts, Memories, Bookmarks, Agents/Assistants,
+// Schedules, Parameters, Skills) and collapses into the muted Tools group.
+const isPageLink = (link: NavLink) => link.Component == null;
 
 const NewChatButton = memo(function NewChatButton({
   setActive,
@@ -63,6 +70,7 @@ const NavIconButton = memo(function NavIconButton({
   onCollapse,
   onNavigate,
   onLeaveInsights,
+  muted = false,
 }: {
   link: NavLink;
   isActive: boolean;
@@ -72,6 +80,7 @@ const NavIconButton = memo(function NavIconButton({
   onCollapse?: () => void;
   onNavigate?: () => void;
   onLeaveInsights?: () => void;
+  muted?: boolean;
 }) {
   const localize = useLocalize();
   const tooltipSide = inlineSide(useDirection(), 'end');
@@ -111,10 +120,13 @@ const NavIconButton = memo(function NavIconButton({
           aria-pressed={isActive}
           disabled={link.disabled}
           data-testid={`nav-panel-${link.id}`}
-          className="h-9 w-9 rounded-lg"
+          className={muted ? 'h-8 w-8 rounded-md' : 'h-9 w-9 rounded-lg'}
           onClick={handleClick}
         >
-          <link.icon className="h-5 w-5" aria-hidden="true" />
+          <link.icon
+            className={muted ? 'text-text-tertiary h-4 w-4' : 'h-5 w-5'}
+            aria-hidden="true"
+          />
         </Button>
       }
     />
@@ -150,6 +162,12 @@ function ExpandedPanel({
   const toggleSidebarHint = useShortcutHint('toggleSidebar', localize(toggleLabel));
   const toggleSidebarAriaKey = useShortcutAriaKey('toggleSidebar');
 
+  // [ANKL overlay] Pages render as prominent icons; menu-items (in-sidebar panels)
+  // collapse into a minimizable Tools group with muted icons.
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const pageLinks = links.filter(isPageLink);
+  const menuLinks = links.filter((l) => !isPageLink(l));
+
   return (
     <div className="border-border-light bg-surface-sidebar flex h-full shrink-0 flex-col gap-2 border-e px-2 py-2">
       <TooltipAnchor
@@ -175,7 +193,7 @@ function ExpandedPanel({
       <AgentMarketplaceButton />
       <div className="border-border-inset mx-2 border-b" />
       <div className="flex flex-col gap-1 overflow-y-auto">
-        {links.map((link) => (
+        {pageLinks.map((link) => (
           <NavIconButton
             key={link.id}
             link={link}
@@ -192,6 +210,48 @@ function ExpandedPanel({
             onLeaveInsights={isInsightsRoute ? onLeaveInsights : undefined}
           />
         ))}
+
+        {/* [ANKL overlay] Collapsible Tools group — in-sidebar menu-items, muted icons. */}
+        {menuLinks.length > 0 && (
+          <div className="flex flex-col gap-1">
+            <div className="border-border-inset mx-2 mt-1 border-b" />
+            <TooltipAnchor
+              side={tooltipSide}
+              description="Tools"
+              render={
+                <Button
+                  size="icon"
+                  variant="nav"
+                  aria-label="Tools"
+                  aria-expanded={toolsOpen}
+                  className="text-text-tertiary h-8 w-8 rounded-md"
+                  onClick={() => setToolsOpen((v) => !v)}
+                >
+                  {toolsOpen ? (
+                    <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Wrench className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </Button>
+              }
+            />
+            {toolsOpen &&
+              menuLinks.map((link) => (
+                <NavIconButton
+                  key={link.id}
+                  link={link}
+                  isActive={!isInsightsRoute && link.id === effectiveActive}
+                  expanded={expanded ?? true}
+                  setActive={setActive}
+                  onExpand={onExpand}
+                  onCollapse={onCollapse}
+                  onNavigate={onNavigate}
+                  onLeaveInsights={isInsightsRoute ? onLeaveInsights : undefined}
+                  muted
+                />
+              ))}
+          </div>
+        )}
       </div>
 
       <div className="mt-auto">

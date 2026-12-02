@@ -37,7 +37,14 @@ const App = () => {
     },
     queryCache: new QueryCache({
       onError: (error) => {
-        if (error?.response?.status === 401) {
+        // [ANKL overlay] Expected pre-auth 401s on public/auth routes (login,
+        // register, etc.) must NOT trip the error boundary — that made the login
+        // screen flash transient error UI. Only surface a 401 once in the app.
+        const path = typeof window !== 'undefined' ? window.location.pathname : '';
+        const onPublicRoute =
+          path === '/' ||
+          /^\/(login|register|forgot-password|reset-password|verify|oauth)(\/|$)/.test(path);
+        if (error?.response?.status === 401 && !onPublicRoute) {
           setError(error);
         }
       },
