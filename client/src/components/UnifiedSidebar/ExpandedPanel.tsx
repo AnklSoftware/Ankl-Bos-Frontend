@@ -11,18 +11,15 @@ import useDirection, { inlineSide } from '~/hooks/Nav/useDirection';
 import useNewChat from '~/hooks/Conversations/useNewChat';
 import { lazyWithRecovery } from '~/lib/assets/lazy';
 import { useLocalize } from '~/hooks';
-import { ANKL_FEATURES } from '~/components/Ankl/ComingSoon'; // [ANKL overlay]
 
 const AccountSettings = lazyWithRecovery(() => import('~/components/Nav/AccountSettings'));
 
-// [ANKL overlay] Nav links that are PAGES (open their own page / recognizable icon)
-// vs menu-items (in-sidebar panels — tucked into a collapsible Tools group below).
-const ANKL_PAGE_IDS = new Set<string>([
-  'conversations',
-  'insights',
-  ...ANKL_FEATURES.map((f) => `ankl-${f.path}`),
-]);
-const isPageLink = (link: NavLink) => ANKL_PAGE_IDS.has(link.id) || link.Component == null;
+// [ANKL overlay] A PAGE navigates to its own page (no in-sidebar Component panel) and
+// keeps a prominent, recognizable icon — Spaces, Library, Ideas, Activity, Feed,
+// Decisions, Goals, Insights. A MENU-ITEM opens a side panel (has a `Component`:
+// Chat-history, MCP Servers, Prompts, Memories, Bookmarks, Agents/Assistants,
+// Schedules, Parameters, Skills) and collapses into the muted Tools group.
+const isPageLink = (link: NavLink) => link.Component == null;
 
 const NewChatButton = memo(function NewChatButton({
   setActive,
