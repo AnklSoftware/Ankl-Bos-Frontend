@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom';
-import { LayoutGrid } from 'lucide-react';
+import { Home } from 'lucide-react';
 import { Button, TooltipAnchor } from '@librechat/client';
-import { useLocalize, useShowMarketplace } from '~/hooks';
 import { cn } from '~/utils';
 
 interface AgentMarketplaceButtonProps {
@@ -20,19 +19,19 @@ interface AgentMarketplaceButtonProps {
   layout?: 'icon' | 'row';
 }
 
-/** Agent Marketplace entry in the sidebar. Self-gated on marketplace
- *  permissions, so a deployment without access is left with no gap. */
+/** [ANKL] The ANKL Home entry in the sidebar (the "home icon").
+ *  Repurposed from the LibreChat agent-marketplace button: this is the prominent
+ *  top-rail icon, and in the ANKL product it leads to the Home — the business-life
+ *  home base — not the generic agent marketplace. The marketplace route still exists
+ *  at /agents for direct links, but no nav surfaces it. Kept this component name so
+ *  the rail/mobile/drawer call sites don't all need touching. */
 export default function AgentMarketplaceButton({
   side = 'right',
   onNavigate,
   layout = 'icon',
 }: AgentMarketplaceButtonProps) {
-  const localize = useLocalize();
-  const showAgentMarketplace = useShowMarketplace();
-
-  if (!showAgentMarketplace) {
-    return null;
-  }
+  // [ANKL] Home is always available (no marketplace permission gate).
+  const label = 'Home';
 
   const isRow = layout === 'row';
 
@@ -49,9 +48,9 @@ export default function AgentMarketplaceButton({
       className={cn('shrink-0', isRow ? 'w-full justify-start' : 'h-9 w-9')}
     >
       <Link
-        to="/agents"
-        data-testid="nav-agents-marketplace-button"
-        aria-label={isRow ? undefined : localize('com_agents_marketplace')}
+        to="/home"
+        data-testid="nav-ankl-home-button"
+        aria-label={isRow ? undefined : label}
         onClick={(event) => {
           if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) {
             return;
@@ -59,11 +58,9 @@ export default function AgentMarketplaceButton({
           onNavigate?.();
         }}
       >
-        <LayoutGrid className="text-text-primary h-5 w-5 shrink-0" aria-hidden="true" />
+        <Home className="text-text-primary h-5 w-5 shrink-0" aria-hidden="true" />
         {isRow && (
-          <span className="text-text-primary min-w-0 truncate text-sm font-medium">
-            {localize('com_agents_marketplace')}
-          </span>
+          <span className="text-text-primary min-w-0 truncate text-sm font-medium">{label}</span>
         )}
       </Link>
     </Button>
@@ -73,7 +70,5 @@ export default function AgentMarketplaceButton({
     return button;
   }
 
-  return (
-    <TooltipAnchor side={side} description={localize('com_agents_marketplace')} render={button} />
-  );
+  return <TooltipAnchor side={side} description={label} render={button} />;
 }

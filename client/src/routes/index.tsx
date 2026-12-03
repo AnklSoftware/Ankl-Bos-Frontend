@@ -76,6 +76,12 @@ const loadComingSoon = () =>
     Component: m.default,
   }));
 
+/** [ANKL] The ANKL Home — the business-life home base at the home icon. */
+const loadHomeView = () =>
+  importWithRecovery(() => import('~/components/Ankl/Home/HomeView')).then((m) => ({
+    Component: m.default,
+  }));
+
 /** [ANKL overlay] MVP surfaces — real views (fixture-backed) replacing the stubs. */
 const loadSpacesView = () =>
   importWithRecovery(() => import('~/components/Ankl/SpacesView')).then((m) => ({
@@ -203,8 +209,14 @@ export const router = createBrowserRouter(
               element: <Root />,
               children: [
                 {
+                  /** [ANKL] Land on the Home, not a blank chat. */
                   index: true,
-                  element: <Navigate to="/c/new" replace={true} />,
+                  element: <Navigate to="/home" replace={true} />,
+                },
+                {
+                  /** [ANKL] The ANKL Home surface (home icon target). */
+                  path: 'home',
+                  lazy: loadHomeView,
                 },
                 {
                   path: 'c/:conversationId?',
