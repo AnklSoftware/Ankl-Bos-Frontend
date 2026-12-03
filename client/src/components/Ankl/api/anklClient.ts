@@ -43,6 +43,32 @@ export interface RenderedSpace {
   result_id?: string;
 }
 
+/**
+ * [ANKL] One approved specialist from the roster. Mirrors `GET /api/ankl/agents`
+ * (ankl_bos/src/ankl_bos/mcp/read_api.py → agents). `body` is the brief's operating
+ * instructions (operational knowledge, approved-only, no numbers/PII); the Home only
+ * uses it for an optional tooltip/description — it never parses numbers from it.
+ */
+export interface AnklAgent {
+  id: string;
+  name: string;
+  role: string;
+  version: string;
+  /** Scope object from the brief frontmatter: tool/metric/reference allow-lists. */
+  scope?: {
+    tools?: string[];
+    metrics?: string[];
+    references?: string[];
+  };
+  body?: string;
+}
+
+/** `GET /api/ankl/agents` → the approved specialist roster for the caller. */
+export async function getAgents(): Promise<AnklAgent[]> {
+  const body = await getJson<{ agents: AnklAgent[] }>('/api/ankl/agents');
+  return body.agents;
+}
+
 /** `GET /api/ankl/spaces` → the caller's saved Spaces. */
 export async function getSpaces(): Promise<Space[]> {
   const body = await getJson<{ spaces: Space[] }>('/api/ankl/spaces');
