@@ -28,6 +28,7 @@ import {
   CornerDownRight,
   Clock,
   Loader2,
+  Bot,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -142,6 +143,49 @@ function outcomeVisual(outcome: string): { Icon: LucideIcon; className: string }
   return { Icon: CheckCircle2, className: 'text-text-tertiary' };
 }
 
+/**
+ * [ANKL] Resolve a readable specialist label for a step's provenance. Accepts either
+ * the rich `acting_agent` object or the bare `agent_id` brief id, and turns known
+ * brief ids into friendly names. Returns null when the step carries no attribution
+ * (e.g. an orchestrator-level step the trail does not attribute to a specialist).
+ */
+const AGENT_ID_LABELS: Record<string, string> = {
+  'chief-of-staff': 'Chief of Staff',
+  payroll: 'Payroll specialist',
+  finance: 'Finance specialist',
+  hr: 'HR specialist',
+  recruiting: 'Recruiting specialist',
+};
+
+function actingAgentLabel(step: ActivityStep): string | null {
+  const name = step.acting_agent?.name?.trim();
+  if (name) {
+    return name;
+  }
+  const id = (step.acting_agent?.id ?? step.agent_id ?? '').trim();
+  if (!id) {
+    return null;
+  }
+  return AGENT_ID_LABELS[id] ?? id;
+}
+
+/** [ANKL] "Who did this" provenance chip — the specialist that acted on a step. */
+function ActingAgentChip({ step }: { step: ActivityStep }) {
+  const label = actingAgentLabel(step);
+  if (!label) {
+    return null;
+  }
+  return (
+    <span
+      title={`Acted by the ${label} — from the audit trail`}
+      className="border-brand-purple/30 bg-brand-purple/5 text-brand-purple inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium"
+    >
+      <Bot className="h-3 w-3" aria-hidden="true" />
+      {label}
+    </span>
+  );
+}
+
 function StepMeta({ step }: { step: ActivityStep }) {
   const items: { label: string; value: string }[] = [];
   if (step.metric_version) {
@@ -187,10 +231,14 @@ function StepRow({ step }: { step: ActivityStep }) {
             <div className="text-brand-purple bg-surface-tertiary flex h-9 w-9 shrink-0 items-center justify-center rounded-lg">
               <Icon className="h-4.5 w-4.5" aria-hidden="true" />
             </div>
-            <div className="flex flex-col">
-              <span className="text-text-primary text-sm font-semibold">
-                {stepLabel(step.step_type)}
-              </span>
+            <div className="flex flex-col gap-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-text-primary text-sm font-semibold">
+                  {stepLabel(step.step_type)}
+                </span>
+                {/* [ANKL] which specialist acted on this step (provenance). */}
+                <ActingAgentChip step={step} />
+              </div>
               <span className="text-text-tertiary text-[11px] tracking-wide uppercase">
                 Step {step.sequence}
                 {nested ? ` · from step ${step.parent_sequence}` : ''}

@@ -49,7 +49,9 @@ export const ANKL_FEATURES: AnklFeature[] = [
     path: 'library',
     label: 'Library',
     phase: 'Phase 1',
-    description: 'Company Knowledge: policies and approved facts, with citations.',
+    // [ANKL] Now a live surface (LibraryView): connection quick-starts + the
+    // tenant's saved business-logic decisions. Reference only, non-authoritative.
+    description: 'Connection quick-starts and your saved business-logic decisions.',
     icon: BookOpen,
   },
   {

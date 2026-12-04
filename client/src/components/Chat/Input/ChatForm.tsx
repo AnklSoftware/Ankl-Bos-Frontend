@@ -81,6 +81,10 @@ import useDictation from '~/hooks/Input/useDictation';
 import { useGetStartupConfig } from '~/data-provider';
 import { lazyWithRecovery } from '~/lib/assets/lazy';
 import TextareaHeader from './TextareaHeader';
+// [ANKL] Adaptive-ingest file-attach: reads a CSV/JSON, assesses it via the BFF,
+// and injects the server's assessment so BOS can answer via `query` exploratory mode.
+import AnklIngestButton from '~/components/Ankl/AnklIngestButton';
+import { ANKL_LIVE } from '~/components/Ankl/api/anklClient';
 import { composerTextareaId } from '~/common';
 import AutoPlayAudio from './AutoPlayAudio';
 import Actions from './Composer/Actions';
@@ -643,6 +647,11 @@ const ChatForm = memo(function ChatForm({
   const approvalSlot = useMemo(
     () => (
       <div className="flex items-center gap-1.5 empty:hidden">
+        {/* [ANKL] Attach a CSV/JSON dataset for adaptive ingest. Live-only; only
+            the routed composer injects into the active conversation. */}
+        {ANKL_LIVE && routed && (
+          <AnklIngestButton submitMessage={submitMessage} disabled={disableInputs} />
+        )}
         <Suspense fallback={null}>
           <CodeApprovalMenu
             conversation={conversation}
@@ -668,6 +677,8 @@ const ChatForm = memo(function ChatForm({
       disableInputs,
       index,
       conversationId,
+      routed,
+      submitMessage,
     ],
   );
 
