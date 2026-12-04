@@ -95,6 +95,11 @@ const loadIdeasView = () =>
   importWithRecovery(() => import('~/components/Ankl/IdeasView')).then((m) => ({
     Component: m.default,
   }));
+/** [ANKL] Connections / business-logic Library — list + search + owner save. */
+const loadLibraryView = () =>
+  importWithRecovery(() => import('~/components/Ankl/LibraryView')).then((m) => ({
+    Component: m.default,
+  }));
 /** [ANKL overlay] Dev-only unauthenticated gallery of the MVP surfaces. */
 const loadDevSurfaces = () =>
   importWithRecovery(() => import('~/components/Ankl/DevSurfacesGallery')).then((m) => ({
@@ -106,6 +111,7 @@ const ANKL_SURFACE_LOADERS: Record<string, typeof loadComingSoon> = {
   spaces: loadSpacesView,
   activity: loadActivityView,
   ideas: loadIdeasView,
+  library: loadLibraryView, // [ANKL] Connections/business-logic library (live surface)
 };
 
 const baseEl = document.querySelector('base');

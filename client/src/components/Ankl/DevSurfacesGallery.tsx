@@ -9,6 +9,7 @@
 import SpacesView from './SpacesView';
 import ActivityView from './ActivityView';
 import IdeasView from './IdeasView';
+import LibraryView from './LibraryView'; // [ANKL] Connections/business-logic library
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -27,7 +28,7 @@ export default function DevSurfacesGallery() {
       <header className="mx-auto mb-6 max-w-6xl">
         <h1 className="text-xl font-semibold">ANKL_BOS — MVP surfaces (dev preview)</h1>
         <p className="text-text-tertiary text-sm">
-          Spaces · Activity · Ideas, rendered from mock fixtures. Dev-only route.
+          Spaces · Activity · Ideas · Library, rendered from mock fixtures. Dev-only route.
         </p>
       </header>
       <div className="mx-auto flex max-w-6xl flex-col gap-6">
@@ -39,6 +40,9 @@ export default function DevSurfacesGallery() {
         </Section>
         <Section title="Ideas — suggested questions">
           <IdeasView />
+        </Section>
+        <Section title="Library — connections & saved decisions">
+          <LibraryView />
         </Section>
       </div>
     </div>
