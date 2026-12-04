@@ -12,6 +12,15 @@
  */
 import { FlaskConical } from 'lucide-react';
 
+// TODO(ankl): mount this badge in the chat message render path. A `query` result
+// with `validated:false` currently surfaces through LibreChat's generic MCP
+// tool-result rendering, which this overlay intentionally does not modify (keeps
+// parsing/business-logic out of upstream render code). When the shell exposes the
+// ANKL query result shape to the client (result_id + validated flag), render
+// <AnklUnvalidatedBadge validated={result.validated} /> at that result. Until then
+// the injected ingest prompt tells the model its exploratory answers are working/
+// unvalidated, and this component is the ready-made marker to drop in.
+
 interface AnklUnvalidatedBadgeProps {
   /**
    * The server's `validated` flag on a `query` result. The badge renders only
