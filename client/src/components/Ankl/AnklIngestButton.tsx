@@ -1,26 +1,26 @@
 /**
  * [ANKL overlay] Attach-a-file for the chat composer — the simple, LLM-native way.
  *
- * The user attaches ANY file; we read its text and drop the content into the
+ * The user attaches ANY file; we turn it into text and drop that into the
  * conversation so BOS reads it directly (how file upload works in every LLM chat).
  * No format gate, no server-side "ingest/parse/register" ceremony — that structured
- * path (traceable computed numbers over a dataset) is a separate power-feature, not
- * the front door.
+ * path (traceable computed numbers over a dataset) is a separate power-feature.
  *
- * Model reality: the current model (DeepSeek) is text-only, so it reads text-based
- * files directly (CSV, TXT, MD, JSON, code, …). Binary files (PDF, Excel, images)
- * can't be read as text — we say so plainly and point at converting / to-come vision
- * support, rather than failing silently. Large files are capped to stay in context.
+ *  - Text files (CSV, TXT, MD, JSON, code, …): read as-is.
+ *  - Excel (.xlsx/.xlsm/.xls/.ods): parsed to CSV per sheet with SheetJS (exact cell
+ *    values, deterministic — no vision needed). `xlsx` is already a workspace dep
+ *    (packages/api) hoisted to node_modules, so we lazy-import it only when needed.
+ *  - Other binary (PDF, images): the text-only model can't read them — say so plainly.
  *
- * Thin-overlay: self-contained; submits a normal chat message via `submitMessage`.
+ * Large files are capped to stay within the model's context. Thin-overlay: self-
+ * contained; submits a normal chat message via `submitMessage`.
  */
 import { useCallback, useRef, useState } from 'react';
 import { Paperclip, Loader2 } from 'lucide-react';
 
-/** Max characters of file content to inject (keeps within the model's context). */
 const MAX_CHARS = 150_000;
+const EXCEL_EXT = /\.(xlsx|xlsm|xlsb|xls|ods)$/i;
 
-/** Strip control chars from a filename so it can't inject into the prompt. */
 function cleanName(name: string): string {
   return Array.from(String(name || 'file'))
     .filter((ch) => {
@@ -32,7 +32,6 @@ function cleanName(name: string): string {
     .trim();
 }
 
-/** Heuristic: does this decoded text look like binary (not readable)? */
 function looksBinary(text: string): boolean {
   if (!text.length) {
     return false;
@@ -41,7 +40,6 @@ function looksBinary(text: string): boolean {
   const sample = text.slice(0, 4000);
   for (let i = 0; i < sample.length; i++) {
     const c = sample.charCodeAt(i);
-    // null byte, Unicode replacement char, or a control char other than tab/LF/CR
     if (c === 0 || c === 0xfffd || (c < 0x20 && c !== 9 && c !== 10 && c !== 13)) {
       bad++;
     }
@@ -49,17 +47,30 @@ function looksBinary(text: string): boolean {
   return bad / sample.length > 0.1;
 }
 
+/** Parse an Excel/ODS workbook to CSV text (one block per sheet). */
+async function excelToText(file: File): Promise<string> {
+  const mod: any = await import('xlsx');
+  const XLSX = mod && mod.read ? mod : mod.default;
+  const data = new Uint8Array(await file.arrayBuffer());
+  const wb = XLSX.read(data, { type: 'array' });
+  const names: string[] = wb.SheetNames || [];
+  const parts = names.map((sn: string) => {
+    const csv = XLSX.utils.sheet_to_csv(wb.Sheets[sn]);
+    return names.length > 1 ? `# Sheet: ${sn}\n${csv}` : csv;
+  });
+  return parts.join('\n\n').trim();
+}
+
 interface AnklIngestButtonProps {
-  /** The composer's submit path — injects a chat message and sends it. */
   submitMessage: (data: { text: string }) => unknown;
   disabled?: boolean;
   className?: string;
 }
 
 /**
- * [ANKL] Composer control: "Attach a file". Reads the file's text and injects it
- * so BOS reads it directly. Any file type is accepted; a binary file (PDF/Excel/
- * image) gets a friendly note rather than garbled text.
+ * [ANKL] Composer control: "Attach a file". Reads the file as text (Excel → CSV)
+ * and injects it so BOS reads it directly. Any file accepted; a non-readable binary
+ * (PDF/image) gets a friendly note rather than garbled text.
  */
 export default function AnklIngestButton({
   submitMessage,
@@ -78,25 +89,34 @@ export default function AnklIngestButton({
   const onPick = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
-      e.target.value = ''; // allow re-picking the same file
+      e.target.value = '';
       if (!file) {
         return;
       }
       setBusy(true);
       setNote(null);
+      const name = cleanName(file.name);
       try {
-        const raw = await file.text();
-        const name = cleanName(file.name);
-        if (looksBinary(raw)) {
-          setNote(
-            `"${name}" looks like a PDF, spreadsheet, or image — the current model reads text, not binary files yet. Export it to CSV or plain text and attach that. (Rich-file reading is coming.)`,
-          );
-          return;
+        let content: string;
+        if (EXCEL_EXT.test(file.name)) {
+          content = await excelToText(file);
+          if (!content) {
+            setNote(`"${name}" opened but had no readable cells.`);
+            return;
+          }
+        } else {
+          content = await file.text();
+          if (looksBinary(content)) {
+            setNote(
+              `"${name}" looks like a PDF or image — the current model reads text, not those yet. Export it to CSV/Excel or plain text and attach that. (Richer-file reading is coming.)`,
+            );
+            return;
+          }
         }
-        let body = raw;
+        let body = content;
         let trailer = '';
-        if (raw.length > MAX_CHARS) {
-          body = raw.slice(0, MAX_CHARS);
+        if (content.length > MAX_CHARS) {
+          body = content.slice(0, MAX_CHARS);
           trailer =
             `\n\n[Only the first ${MAX_CHARS.toLocaleString()} characters are shown — the file is larger. ` +
             `Ask me to analyze the whole thing and I'll work through it in parts.]`;
@@ -110,7 +130,7 @@ export default function AnklIngestButton({
             trailer,
         });
       } catch (err) {
-        setNote(`Couldn't read "${cleanName(file.name)}". Try a different file.`);
+        setNote(`Couldn't read "${name}". Try a different file.`);
         // eslint-disable-next-line no-console
         console.error('[ANKL overlay] file read failed', err);
       } finally {
