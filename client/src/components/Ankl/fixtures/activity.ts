@@ -56,6 +56,19 @@ export interface ActivityStep {
   timestamp: string;
   /** For nested/delegated steps: the parent step's sequence. */
   parent_sequence?: number | null;
+  /**
+   * [ANKL] The specialist that acted on this step — provenance from the audit
+   * trail (`GET /api/ankl/activity/{trace_id}`). The server may return either
+   * `agent_id` (the brief id, e.g. "payroll") or a richer `acting_agent` object;
+   * we accept both so the Activity view can show a "who did this" chip per step.
+   * Presentational only — never a number, never a source of authorization.
+   */
+  agent_id?: string | null;
+  acting_agent?: {
+    id?: string | null;
+    name?: string | null;
+    role?: string | null;
+  } | null;
 }
 
 /**
@@ -105,6 +118,8 @@ export const MOCK_ACTIVITY: ActivityRecord = {
       outcome: 'success',
       timestamp: '2026-11-21T09:40:12.180Z',
       parent_sequence: null,
+      agent_id: 'payroll',
+      acting_agent: { id: 'payroll', name: 'Payroll Specialist', role: 'specialist' },
     },
     {
       sequence: 2,
@@ -117,6 +132,8 @@ export const MOCK_ACTIVITY: ActivityRecord = {
       outcome: 'success',
       timestamp: '2026-11-21T09:40:12.420Z',
       parent_sequence: 1,
+      agent_id: 'hr',
+      acting_agent: { id: 'hr', name: 'HR Specialist', role: 'specialist' },
     },
     {
       sequence: 3,
@@ -130,6 +147,8 @@ export const MOCK_ACTIVITY: ActivityRecord = {
       outcome: 'partial',
       timestamp: '2026-11-21T09:40:12.680Z',
       parent_sequence: 1,
+      agent_id: 'payroll',
+      acting_agent: { id: 'payroll', name: 'Payroll Specialist', role: 'specialist' },
     },
     {
       sequence: 4,
@@ -142,6 +161,8 @@ export const MOCK_ACTIVITY: ActivityRecord = {
       outcome: 'success',
       timestamp: '2026-11-21T09:40:12.930Z',
       parent_sequence: null,
+      agent_id: 'finance',
+      acting_agent: { id: 'finance', name: 'Finance Specialist', role: 'specialist' },
     },
     {
       sequence: 5,
@@ -154,6 +175,8 @@ export const MOCK_ACTIVITY: ActivityRecord = {
       outcome: 'success',
       timestamp: '2026-11-21T09:40:13.200Z',
       parent_sequence: null,
+      agent_id: 'chief-of-staff',
+      acting_agent: { id: 'chief-of-staff', name: 'Chief of Staff', role: 'orchestrator' },
     },
   ],
 };

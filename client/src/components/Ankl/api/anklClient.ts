@@ -36,6 +36,34 @@ async function getJson<T>(path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
+/**
+ * [ANKL] POST a same-origin JSON endpoint. On a non-2xx, tries to surface the
+ * server's error `code`/`message` (the BFF returns `{code}` bodies on 400/401)
+ * so callers can show a friendly, specific message. This is still presentational
+ * transport only — it never parses or recomputes any number from the response.
+ */
+async function postJson<TBody, TResp>(path: string, body: TBody): Promise<TResp> {
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    let code = '';
+    try {
+      const payload = (await res.json()) as { code?: string; message?: string } | null;
+      code = payload?.code || payload?.message || '';
+    } catch {
+      // body was not JSON — fall through to the status text
+    }
+    throw new Error(
+      `ANKL BFF ${path} failed: ${res.status}${code ? ` ${code}` : ` ${res.statusText}`}`,
+    );
+  }
+  return (await res.json()) as TResp;
+}
+
 /** Shape returned by the server-side chart render for a Space. */
 export interface RenderedSpace {
   html: string;
@@ -109,6 +137,96 @@ export async function getIdeas(): Promise<SuggestedQuestion[]> {
     '/api/ankl/ideas',
   );
   return body.questions;
+}
+
+/* ── [ANKL] Datasets + adaptive ingest ──────────────────────────────────────── */
+
+/** One ingested dataset the caller can query by friendly name. */
+export interface AnklDataset {
+  name: string;
+  entity: string;
+}
+
+/** `GET /api/ankl/datasets` → the caller's ingested datasets. */
+export async function getDatasets(): Promise<AnklDataset[]> {
+  const body = await getJson<{ datasets: AnklDataset[] }>('/api/ankl/datasets');
+  return body.datasets;
+}
+
+/**
+ * One column in an ingest assessment. `present`/`missing` are counts the SERVER
+ * computed over the uploaded rows — we render them as-is and never recompute. A
+ * `missing` count is a data state (missing ≠ zero), not a value.
+ */
+export interface IngestColumn {
+  name: string;
+  type: string;
+  present: number;
+  missing: number;
+}
+
+/** The server's assessment of a freshly ingested dataset. */
+export interface IngestResult {
+  name: string;
+  entity: string;
+  row_count: number;
+  columns: IngestColumn[];
+}
+
+/**
+ * `POST /api/ankl/ingest` → assess an uploaded CSV/JSON. The server parses the
+ * content, infers the entity + columns, and returns per-column present/missing
+ * counts. The result is working/unvalidated context — the model answers over it
+ * via the `query` exploratory path, and those answers are badged non-authoritative.
+ */
+export async function ingest(input: {
+  name: string;
+  format: 'csv' | 'json';
+  content: string;
+}): Promise<IngestResult> {
+  return postJson<typeof input, IngestResult>('/api/ankl/ingest', input);
+}
+
+/* ── [ANKL] Connections / business-logic library (non-authoritative) ─────────── */
+
+/**
+ * One library entry: a connection quick-start or a tenant's saved business-logic
+ * decision. This is REFERENCE material, never an official number — the UI badges
+ * it non-authoritative. Fields are permissive because the library spans vendor
+ * quick-starts and free-form saved notes; we render what the server sends.
+ */
+export interface LibraryEntry {
+  id?: string;
+  title?: string;
+  name?: string;
+  kind?: string;
+  category?: string;
+  system?: string;
+  body?: string;
+  description?: string;
+  source?: string;
+  /** True for the tenant's own saved decisions (vs the shared quick-start catalog). */
+  saved?: boolean;
+  tags?: string[];
+}
+
+/** `GET /api/ankl/library?q=<query>` → non-authoritative connections/logic library. */
+export async function getLibrary(q = ''): Promise<LibraryEntry[]> {
+  const query = q ? `?q=${encodeURIComponent(q)}` : '';
+  const body = await getJson<{ entries?: LibraryEntry[]; library?: LibraryEntry[] }>(
+    `/api/ankl/library${query}`,
+  );
+  // The core may key the array as `entries` or `library`; accept either.
+  return body.entries ?? body.library ?? [];
+}
+
+/**
+ * `POST /api/ankl/library` → save a tenant business-logic decision (owner only).
+ * Saved content is still reference, not an official number. The server enforces
+ * the owner check from the token; the UI only gates the control presentationally.
+ */
+export async function saveLibrary(entry: LibraryEntry): Promise<LibraryEntry> {
+  return postJson<LibraryEntry, LibraryEntry>('/api/ankl/library', entry);
 }
 
 /** Async state for a single load. */
