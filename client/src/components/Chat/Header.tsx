@@ -22,6 +22,7 @@ import SubagentThreadLink from './SubagentThreadLink';
 import { PullRequestChip } from './PullRequest';
 import BookmarkMenu from './Menus/BookmarkMenu';
 import { useChatContext } from '~/Providers';
+import { ANKL_SHOW_MODEL_PICKER } from '~/components/Ankl/singleAgent';
 import AddMultiConvo from './AddMultiConvo';
 import { useHasAccess } from '~/hooks';
 import { Session } from './Session';
@@ -119,10 +120,16 @@ function Header({
         {parentConversationId != null && (
           <SubagentThreadLink threadId={parentConversationId} labelClassName="hidden lg:inline" />
         )}
-        {!readOnly && <ModelSelector startupConfig={startupConfig} />}
-        {!readOnly && interfaceConfig.presets === true && interfaceConfig.modelSelect === true && (
-          <PresetsMenu />
-        )}
+        {/* [ANKL] Model/endpoint picker + preset menu gated off in the
+            single-agent shell: "ANKL BOS" is one enforced model-spec, so there
+            is nothing else to select or preset. Flip `ANKL_SHOW_MODEL_PICKER`
+            to restore LibreChat's selectors (the upstream config gates below
+            are kept so restoring the flag still honours the deployment). */}
+        {ANKL_SHOW_MODEL_PICKER && !readOnly && <ModelSelector startupConfig={startupConfig} />}
+        {ANKL_SHOW_MODEL_PICKER &&
+          !readOnly &&
+          interfaceConfig.presets === true &&
+          interfaceConfig.modelSelect === true && <PresetsMenu />}
         {hasAccessToBookmarks === true && (
           <div className={cn('items-center empty:hidden', isSmallScreen ? 'hidden' : 'flex')}>
             <BookmarkMenu />
