@@ -201,6 +201,9 @@ interface BarProps {
   showSpeech: boolean;
   speechDisabled: boolean;
   hasAddedConversation: boolean;
+  /** [ANKL] The dataset-ingest paperclip, rendered next to the `+` in the exact
+   *  spot LibreChat's native attach used to occupy. ONE attach control, here. */
+  anklAttachSlot?: React.ReactNode;
   /** Code approval and review controls supplied by the composer shell. */
   approvalSlot?: React.ReactNode;
   /** Send, stop or the during-run split button, decided by the caller. */
@@ -234,6 +237,7 @@ function Bar({
   showSpeech,
   speechDisabled,
   hasAddedConversation,
+  anklAttachSlot,
   approvalSlot,
   actionSlot,
   dictation,
@@ -423,6 +427,10 @@ function Bar({
             anchorRef={anchorRef}
           />
         </span>
+        {/* [ANKL] The dataset-ingest paperclip sits here, immediately beside the
+            `+`, in the exact start-of-row spot LibreChat's native attach menu
+            used to occupy. It is the ONE attach control in the composer. */}
+        {anklAttachSlot != null && <span className="shrink-0">{anklAttachSlot}</span>}
         {/* A box rather than `contents` so it has something to move: the split
             only puts chips here when they all fit on this line, so wrapping as
             one unit and wrapping as siblings come to the same layout. */}

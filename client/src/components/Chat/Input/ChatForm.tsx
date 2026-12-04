@@ -644,14 +644,21 @@ const ChatForm = memo(function ChatForm({
     ],
   );
 
+  /* [ANKL] The dataset-ingest paperclip, rendered in the composer's start-of-row
+     attach spot (next to the `+`) as the single replacement for LibreChat's
+     native file-attach. Live-only, and only the routed (primary) composer, which
+     is the one that injects the ingest assessment into the active conversation. */
+  const anklAttachSlot = useMemo(
+    () =>
+      ANKL_LIVE && routed ? (
+        <AnklIngestButton submitMessage={submitMessage} disabled={disableInputs} />
+      ) : null,
+    [routed, submitMessage, disableInputs],
+  );
+
   const approvalSlot = useMemo(
     () => (
       <div className="flex items-center gap-1.5 empty:hidden">
-        {/* [ANKL] Attach a CSV/JSON dataset for adaptive ingest. Live-only; only
-            the routed composer injects into the active conversation. */}
-        {ANKL_LIVE && routed && (
-          <AnklIngestButton submitMessage={submitMessage} disabled={disableInputs} />
-        )}
         <Suspense fallback={null}>
           <CodeApprovalMenu
             conversation={conversation}
@@ -677,8 +684,6 @@ const ChatForm = memo(function ChatForm({
       disableInputs,
       index,
       conversationId,
-      routed,
-      submitMessage,
     ],
   );
 
@@ -941,6 +946,7 @@ const ChatForm = memo(function ChatForm({
           showSpeech={SpeechToText}
           speechDisabled={speechDisabled}
           dictation={dictation}
+          anklAttachSlot={anklAttachSlot}
           approvalSlot={approvalSlot}
           actionSlot={actionSlot}
           hasAddedConversation={addedConvo != null}

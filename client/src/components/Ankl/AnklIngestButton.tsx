@@ -167,8 +167,8 @@ export default function AnklIngestButton({
         type="button"
         onClick={openPicker}
         disabled={disabled || busy}
-        title="Attach a dataset (CSV or JSON) for BOS to work with"
-        aria-label="Attach a CSV or JSON dataset"
+        title="Attach a dataset (CSV or JSON)"
+        aria-label="Attach a dataset (CSV or JSON)"
         className="text-text-secondary hover:text-brand-purple disabled:opacity-50 inline-flex h-9 w-9 items-center justify-center rounded-lg transition-colors"
       >
         {busy ? (
