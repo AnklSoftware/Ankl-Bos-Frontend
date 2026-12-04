@@ -35,8 +35,21 @@ export interface AnklFeature {
   /** One-line description of what the surface will do. */
   description: string;
   icon: LucideIcon;
+  /**
+   * [ANKL] Whether this surface appears in the left nav rail. The route always
+   * exists (direct links / coming-soon pages still resolve); this only governs
+   * the rail. Founder pruned the rail to Home, Spaces, Activity, Ideas, Library,
+   * Feed, Clipboard + Settings + Account, so Goals and Build-an-agent are kept
+   * as routes but hidden from the rail rather than deleted.
+   */
+  showInNav?: boolean;
 }
 
+/**
+ * [ANKL] Rail order follows the founder's pruned list: Spaces, Activity, Ideas,
+ * Library, Feed, Clipboard. Goals and Build-an-agent stay as routes but are kept
+ * out of the rail (showInNav: false) rather than deleted.
+ */
 export const ANKL_FEATURES: AnklFeature[] = [
   {
     path: 'spaces',
@@ -44,6 +57,23 @@ export const ANKL_FEATURES: AnklFeature[] = [
     phase: 'Phase 1',
     description: 'Saved dashboards that re-run for you, as the viewer.',
     icon: LayoutGrid,
+    showInNav: true,
+  },
+  {
+    path: 'activity',
+    label: 'Activity',
+    phase: 'Phase 1',
+    description: 'What BOS did: done, scheduled, and waiting on you.',
+    icon: Activity,
+    showInNav: true,
+  },
+  {
+    path: 'ideas',
+    label: 'Ideas',
+    phase: 'Phase 1',
+    description: 'Suggested questions, tailored to your role.',
+    icon: Lightbulb,
+    showInNav: true,
   },
   {
     path: 'library',
@@ -53,20 +83,7 @@ export const ANKL_FEATURES: AnklFeature[] = [
     // tenant's saved business-logic decisions. Reference only, non-authoritative.
     description: 'Connection quick-starts and your saved business-logic decisions.',
     icon: BookOpen,
-  },
-  {
-    path: 'ideas',
-    label: 'Ideas',
-    phase: 'Phase 1',
-    description: 'Suggested questions, tailored to your role.',
-    icon: Lightbulb,
-  },
-  {
-    path: 'activity',
-    label: 'Activity',
-    phase: 'Phase 1',
-    description: 'What BOS did: done, scheduled, and waiting on you.',
-    icon: Activity,
+    showInNav: true,
   },
   {
     path: 'feed',
@@ -74,13 +91,17 @@ export const ANKL_FEATURES: AnklFeature[] = [
     phase: 'Phase 2',
     description: 'Alerts, digests, and broken assumptions to review.',
     icon: Rss,
+    showInNav: true,
   },
   {
     path: 'decisions',
-    label: 'Decisions',
+    // [ANKL] Founder names this rail surface "Clipboard" (clipboard icon); the
+    // route stays /decisions so existing links and the decision-log plan hold.
+    label: 'Clipboard',
     phase: 'Phase 2',
     description: 'A decision log with evidence snapshots and assumptions.',
     icon: ClipboardList,
+    showInNav: true,
   },
   {
     path: 'goals',
@@ -88,6 +109,9 @@ export const ANKL_FEATURES: AnklFeature[] = [
     phase: 'Phase 3',
     description: 'KPI targets and goals BOS works on under delegated authority.',
     icon: Target,
+    // [ANKL] Hidden from the rail (the "bullseye/target" the founder pruned);
+    // route kept.
+    showInNav: false,
   },
   {
     path: 'build-agent',
@@ -95,8 +119,16 @@ export const ANKL_FEATURES: AnklFeature[] = [
     phase: 'Phase 2+',
     description: 'Compose an agent on a visual whiteboard canvas.',
     icon: Workflow,
+    // [ANKL] Hidden from the rail (the "node-graph/agents" surface the founder
+    // pruned); route kept.
+    showInNav: false,
   },
 ];
+
+/** [ANKL] The subset of ANKL surfaces that appear in the left nav rail. */
+export const ANKL_NAV_FEATURES: AnklFeature[] = ANKL_FEATURES.filter(
+  (feature) => feature.showInNav === true,
+);
 
 const FEATURE_BY_PATH = new Map(ANKL_FEATURES.map((f) => [`/${f.path}`, f]));
 

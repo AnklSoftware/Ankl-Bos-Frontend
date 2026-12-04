@@ -8,7 +8,7 @@ import type { TEndpointsConfig } from 'librechat-data-provider';
 import type { NavLink } from '~/common';
 import { useGetEndpointsQuery, useGetStartupConfig, useInsightsAccessQuery } from '~/data-provider';
 import ConversationsSection from '~/components/UnifiedSidebar/ConversationsSection';
-import { ANKL_FEATURES } from '~/components/Ankl/ComingSoon'; // [ANKL overlay]
+import { ANKL_NAV_FEATURES } from '~/components/Ankl/ComingSoon'; // [ANKL overlay]
 import useSideNavLinks from '~/hooks/Nav/useSideNavLinks';
 import { getRoutePanelLinks } from './routePanels';
 import { useAuthContext } from '~/hooks';
@@ -81,7 +81,7 @@ export default function useUnifiedSidebarLinks() {
     /** [ANKL overlay] The ANKL_BOS "Muse spine" as coming-soon nav entries
      * (Master Plan §2.2/§2.3). Each navigates to a static ComingSoon route; no
      * data or logic. Always shown so the shell communicates the full product. */
-    const anklLinks: NavLink[] = ANKL_FEATURES.map((feature) => ({
+    const anklLinks: NavLink[] = ANKL_NAV_FEATURES.map((feature) => ({
       title: feature.label,
       label: '',
       icon: feature.icon,
@@ -93,7 +93,15 @@ export default function useUnifiedSidebarLinks() {
       },
     }));
 
+    // [ANKL] The founder pruned the rail to Home, Spaces, Activity, Ideas,
+    // Library, Feed, Clipboard + Settings (wrench) + Account. The LibreChat
+    // Insights (BarChart3) surface is not in that set, so it is kept out of the
+    // rail here. Gate rather than delete: flip to re-enable if Insights returns
+    // to the product. TODO(ankl): revisit if Insights becomes an ANKL surface.
+    const ANKL_SHOW_INSIGHTS_LINK = false;
+
     if (
+      !ANKL_SHOW_INSIGHTS_LINK ||
       !insightsFeatureEnabled ||
       (!isInsightsRoute && !isInsightsAccessLoading && insightsAccess?.access !== true)
     ) {

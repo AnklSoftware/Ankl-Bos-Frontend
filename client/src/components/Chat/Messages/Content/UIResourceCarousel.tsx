@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { UIResource } from 'librechat-data-provider';
 import UIResourceRenderer, { isSupportedUIResource } from '~/components/MCPUIResource/Renderer';
 import { useMessagePartsHost } from '~/Providers/MessagePartsHostContext';
+import AnklDashboardToolbar, { isAnklDashboard } from '~/components/Ankl/AnklDashboardToolbar';
 import { cn, handleUIAction } from '~/utils';
 import { useLocalize } from '~/hooks';
 
@@ -65,14 +66,21 @@ const UIResourceCarousel: React.FC<UIResourceCarouselProps> = React.memo(({ uiRe
   }
 
   if (supportedUIResources.length === 1) {
+    const only = supportedUIResources[0];
     return (
-      <UIResourceRenderer
-        resource={supportedUIResources[0]}
-        onUIAction={async (result) => handleUIAction(result, ask)}
-        htmlProps={{
-          autoResizeIframe: { width: true, height: true },
-        }}
-      />
+      <div className="flex flex-col">
+        {/* [ANKL] Download / Print / Save-as-Space controls for a BOS dashboard
+            (`render_dashboard` → `ui://ankl/chart`). Only shown for ANKL
+            artifacts, so other MCP App frames render exactly as upstream. */}
+        {isAnklDashboard(only) && <AnklDashboardToolbar resource={only} ask={ask} />}
+        <UIResourceRenderer
+          resource={only}
+          onUIAction={async (result) => handleUIAction(result, ask)}
+          htmlProps={{
+            autoResizeIframe: { width: true, height: true },
+          }}
+        />
+      </div>
     );
   }
 
