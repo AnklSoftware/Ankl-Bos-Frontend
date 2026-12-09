@@ -137,6 +137,8 @@ describe('DeploymentTheme', () => {
   beforeEach(() => {
     localStorage.clear();
     localStorage.setItem('theme', 'light');
+    // ANKL starts an unset mode in dark; these cases test light-mode colors.
+    localStorage.setItem('color-theme', 'light');
     localStorage.setItem('theme-definition', JSON.stringify(storedDefinition));
     localStorage.setItem('theme-name', 'stored');
     localStorage.setItem('theme-source', 'definition');
