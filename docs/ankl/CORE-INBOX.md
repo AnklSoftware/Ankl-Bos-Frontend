@@ -10,10 +10,11 @@ This fork is where every ANKL core/MCP capability reaches a user. The core lane
 
 ## Every FE session
 
+0. Peek at the core lane: `../ankl_bos/docs/integration/LANE.md` + `git -C ../ankl_bos status -sb; git -C ../ankl_bos log --oneline -5` (read only).
 1. Read the Wire queue in the surface map; take the top item not in flight.
 2. Wire it to the documented contract. If the contract is wrong or missing, ask the core
    lane (or add a row to `docs/ankl/mcp-capability-roadmap.md`). Don't invent a number or an endpoint.
-3. **Close the loop:** flip the row to 🟢 in the core surface map (PR to `ankl_bos`) with the FE file that does it.
+3. **Close the loop:** flip the row to 🟢 in the core surface map (PR to `ankl_bos`) with the FE file that does it, and update `docs/ankl/LANE.md` before you finish.
 
 ## Rules that hold here
 
