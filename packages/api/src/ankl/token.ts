@@ -9,6 +9,9 @@ export type BosTokenResult =
   | { ok: true; token: string | null }
   | { ok: false; error: { code: 'unknown_user' | 'misconfigured' } };
 
+/** The slice of `fetch` the BOS client uses; injectable for tests. */
+export type BosFetch = (input: string | URL, init?: RequestInit) => Promise<Response>;
+
 export interface BosTokenOptions {
   /** BOS BFF base without a trailing slash, e.g. `http://ankl-mcp:8000/api/ankl`. */
   base: string;
@@ -16,7 +19,7 @@ export interface BosTokenOptions {
   key?: string;
   /** Seconds before expiry at which a cached token is replaced. */
   skew?: number;
-  fetch?: typeof fetch;
+  fetch?: BosFetch;
   now?: () => number;
 }
 
@@ -36,7 +39,7 @@ const normalize = (email: string | undefined) => (email ?? '').trim().toLowerCas
 /** Caches one BOS token per user and shares a single in-flight exchange between requests. */
 export function createBosTokens(options: BosTokenOptions): BosTokens {
   const { base, key, skew = 60, now = Date.now } = options;
-  const send = options.fetch ?? fetch;
+  const send: BosFetch = options.fetch ?? fetch;
   const cache = new Map<string, Cached>();
   const pending = new Map<string, Promise<BosTokenResult>>();
   let warned = false;

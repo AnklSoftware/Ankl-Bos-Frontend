@@ -1,13 +1,13 @@
 import { logger } from '@librechat/data-schemas';
 import type { Request, Response } from 'express';
-import type { BosTokens } from './token';
+import type { BosFetch, BosTokens } from './token';
 
 export interface BosProxyOptions {
   /** BOS BFF base without a trailing slash, e.g. `http://ankl-mcp:8000/api/ankl`. */
   base: string;
   enabled: boolean;
   tokens: BosTokens;
-  fetch?: typeof fetch;
+  fetch?: BosFetch;
 }
 
 type ProxyRequest = Request & { user?: { email?: string } };
@@ -21,7 +21,7 @@ const BLOCKED = /^\/auth(\/|$)/i;
  */
 export function createBosProxy(options: BosProxyOptions) {
   const { base, enabled, tokens } = options;
-  const send = options.fetch ?? fetch;
+  const send: BosFetch = options.fetch ?? fetch;
   const pinned = new URL(base);
 
   return async function proxy(req: ProxyRequest, res: Response): Promise<void> {
