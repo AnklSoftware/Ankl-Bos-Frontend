@@ -5,9 +5,18 @@ import { useLocalize } from '~/hooks';
 
 const KPI = 'kpi_card';
 
-/** A Space is a KPI tile when its single widget is a `kpi_card` chart. */
+/**
+ * A Space is a KPI tile when its single widget is a `kpi_card` chart, or (BOS's own KPI
+ * helper) when it is a composition whose render step uses `chart_type: kpi_card`.
+ */
 export function isKpi(space: Space): boolean {
-  return space.widgets[0]?.chart_type === KPI;
+  if (space.widgets[0]?.chart_type === KPI) {
+    return true;
+  }
+  return (
+    space.steps?.some((step) => step.primitive === 'render' && step.params.chart_type === KPI) ??
+    false
+  );
 }
 
 /** One tile: the server-built KPI HTML (value + delta) in a sandboxed iframe, untouched. */

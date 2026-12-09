@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import type { Space } from '../fixtures/spaces';
+import KpiSection, { isKpi } from '../Home/KpiTiles';
 import { renderSpace } from '../api/anklClient';
-import KpiSection from '../Home/KpiTiles';
 
 jest.mock('~/hooks', () => ({
   useLocalize: () => (key: string, vars?: Record<string, string>) =>
@@ -70,5 +70,18 @@ describe('KpiSection', () => {
     render(<KpiSection spaces={[space('bad', 'kpi_card'), space('ok', 'kpi_card', 'Okay')]} />);
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('com_ankl_kpi_error'));
     expect(await screen.findByTitle('com_ankl_kpi_title:Okay')).toBeInTheDocument();
+  });
+
+  it('detects composed KPI Spaces by their render step', () => {
+    const composed: Space = {
+      ...space('k3', 'bar'),
+      widgets: [],
+      steps: [
+        { step_id: 'kpi_q', primitive: 'query', params: { metric_id: 'm' } },
+        { step_id: 'kpi_r', primitive: 'render', params: { chart_type: 'kpi_card' } },
+      ],
+    };
+    expect(isKpi(composed)).toBe(true);
+    expect(isKpi({ ...composed, steps: [] })).toBe(false);
   });
 });
