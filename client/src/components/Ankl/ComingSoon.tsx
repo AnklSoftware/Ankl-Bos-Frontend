@@ -24,12 +24,16 @@ import {
   Workflow,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import type { TranslationKeys } from '~/hooks';
+import { useLocalize } from '~/hooks';
 
 export interface AnklFeature {
   /** Route path under the authenticated Root, e.g. 'spaces' -> /spaces */
   path: string;
   /** Short nav + page label (tooltip/aria text on the icon rail). */
   label: string;
+  /** Localized nav rail title; its English value matches `label`. */
+  title: TranslationKeys;
   /** Target roadmap phase, shown as a badge. */
   phase: string;
   /** One-line description of what the surface will do. */
@@ -54,6 +58,7 @@ export const ANKL_FEATURES: AnklFeature[] = [
   {
     path: 'spaces',
     label: 'Spaces',
+    title: 'com_ankl_nav_spaces',
     phase: 'Phase 1',
     description: 'Saved dashboards that re-run for you, as the viewer.',
     icon: LayoutGrid,
@@ -62,6 +67,7 @@ export const ANKL_FEATURES: AnklFeature[] = [
   {
     path: 'activity',
     label: 'Activity',
+    title: 'com_ankl_nav_activity',
     phase: 'Phase 1',
     description: 'What BOS did: done, scheduled, and waiting on you.',
     icon: Activity,
@@ -70,6 +76,7 @@ export const ANKL_FEATURES: AnklFeature[] = [
   {
     path: 'ideas',
     label: 'Ideas',
+    title: 'com_ankl_nav_ideas',
     phase: 'Phase 1',
     description: 'Suggested questions, tailored to your role.',
     icon: Lightbulb,
@@ -78,6 +85,7 @@ export const ANKL_FEATURES: AnklFeature[] = [
   {
     path: 'library',
     label: 'Library',
+    title: 'com_ankl_nav_library',
     phase: 'Phase 1',
     // [ANKL] Now a live surface (LibraryView): connection quick-starts + the
     // tenant's saved business-logic decisions. Reference only, non-authoritative.
@@ -88,6 +96,7 @@ export const ANKL_FEATURES: AnklFeature[] = [
   {
     path: 'feed',
     label: 'Feed',
+    title: 'com_ankl_nav_feed',
     phase: 'Phase 2',
     description: 'Alerts, digests, and broken assumptions to review.',
     icon: Rss,
@@ -98,6 +107,7 @@ export const ANKL_FEATURES: AnklFeature[] = [
     // [ANKL] Founder names this rail surface "Clipboard" (clipboard icon); the
     // route stays /decisions so existing links and the decision-log plan hold.
     label: 'Clipboard',
+    title: 'com_ankl_nav_decisions',
     phase: 'Phase 2',
     description: 'A decision log with evidence snapshots and assumptions.',
     icon: ClipboardList,
@@ -106,6 +116,7 @@ export const ANKL_FEATURES: AnklFeature[] = [
   {
     path: 'goals',
     label: 'Goals',
+    title: 'com_ankl_nav_goals',
     phase: 'Phase 3',
     description: 'KPI targets and goals BOS works on under delegated authority.',
     icon: Target,
@@ -116,6 +127,7 @@ export const ANKL_FEATURES: AnklFeature[] = [
   {
     path: 'build-agent',
     label: 'Build an agent',
+    title: 'com_ankl_nav_build_agent',
     phase: 'Phase 2+',
     description: 'Compose an agent on a visual whiteboard canvas.',
     icon: Workflow,
@@ -133,6 +145,7 @@ export const ANKL_NAV_FEATURES: AnklFeature[] = ANKL_FEATURES.filter(
 const FEATURE_BY_PATH = new Map(ANKL_FEATURES.map((f) => [`/${f.path}`, f]));
 
 export default function ComingSoonView() {
+  const localize = useLocalize();
   const { pathname } = useLocation();
   const feature = FEATURE_BY_PATH.get(pathname);
 
@@ -154,7 +167,7 @@ export default function ComingSoonView() {
           <h1 className="text-2xl font-semibold">{label}</h1>
           {phase && (
             <span className="border-brand-purple/40 text-brand-purple rounded-full border px-3 py-0.5 text-xs font-medium tracking-wide uppercase">
-              Coming soon · {phase}
+              {localize('com_ankl_coming_soon_phase', { phase })}
             </span>
           )}
         </div>
