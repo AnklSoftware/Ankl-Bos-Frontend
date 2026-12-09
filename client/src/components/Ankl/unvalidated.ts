@@ -19,10 +19,7 @@ export function isUnvalidated(name: string | undefined, output: string | null | 
   try {
     const data: unknown = JSON.parse(output);
     return (
-      typeof data === 'object' &&
-      data !== null &&
-      'validated' in data &&
-      (data as { validated: unknown }).validated === false
+      typeof data === 'object' && data !== null && 'validated' in data && data.validated === false
     );
   } catch {
     return false;
