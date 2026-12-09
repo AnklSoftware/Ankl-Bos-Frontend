@@ -545,6 +545,8 @@
   "com_ankl_card_failed": "That action didn't go through. Try again.",
   "com_ankl_card_forbidden": "Only the owner can do that.",
   "com_ankl_card_locked": "Locked as an official metric.",
+  "com_ankl_unvalidated": "working / unvalidated",
+  "com_ankl_unvalidated_title": "Working / unvalidated: an exploratory answer over working context. Not an official, owner-approved number.",
   "com_ankl_card_unknown": "This card action isn't supported yet.",
   "com_ankl_coming_soon_phase": "Coming soon · {{phase}}",
   "com_ankl_dashboard_download": "Download",
