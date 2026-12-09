@@ -25,11 +25,12 @@
  * persisted document), the Download/Print controls are hidden rather than faked.
  */
 import { useCallback } from 'react';
-import { Download, Printer, LayoutGrid } from 'lucide-react';
 import { Button } from '@librechat/client';
+import { Download, Printer, LayoutGrid } from 'lucide-react';
 import type { UIResource } from 'librechat-data-provider';
 import type { TAskFunction } from '~/common';
 import { getInlineResourceHtml } from '~/utils/mcpApps';
+import { useLocalize } from '~/hooks';
 
 /**
  * True for a BOS-rendered dashboard artifact — the `render_dashboard` tool emits
@@ -38,7 +39,12 @@ import { getInlineResourceHtml } from '~/utils/mcpApps';
  * unrelated third-party MCP App frames do not.
  */
 export function isAnklDashboard(resource: UIResource): boolean {
-  return typeof resource.uri === 'string' && resource.uri.startsWith('ui://ankl/');
+  // Interactive cards (`ui://ankl/card/…`) are actions, not artifacts: no download or save.
+  return (
+    typeof resource.uri === 'string' &&
+    resource.uri.startsWith('ui://ankl/') &&
+    !resource.uri.startsWith('ui://ankl/card/')
+  );
 }
 
 /** A filesystem-safe base name derived from the resource, defaulting generically. */
@@ -59,6 +65,7 @@ interface AnklDashboardToolbarProps {
 }
 
 export default function AnklDashboardToolbar({ resource, ask }: AnklDashboardToolbarProps) {
+  const localize = useLocalize();
   /* Read the resource's own persisted HTML. This is the server-rendered chart
      document itself, not anything scraped from the live iframe. */
   const html = getInlineResourceHtml(resource);
@@ -132,22 +139,20 @@ export default function AnklDashboardToolbar({ resource, ask }: AnklDashboardToo
             variant="outline"
             size="sm"
             onClick={handleDownload}
-            aria-label="Download dashboard as HTML"
-            className="gap-1.5"
+            aria-label={localize('com_ankl_dashboard_download_label')}
           >
             <Download className="size-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Download</span>
+            <span className="hidden sm:inline">{localize('com_ankl_dashboard_download')}</span>
           </Button>
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={handlePrint}
-            aria-label="Print or save dashboard as PDF"
-            className="gap-1.5"
+            aria-label={localize('com_ankl_dashboard_print_label')}
           >
             <Printer className="size-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Print / PDF</span>
+            <span className="hidden sm:inline">{localize('com_ankl_dashboard_print')}</span>
           </Button>
         </>
       )}
@@ -156,11 +161,10 @@ export default function AnklDashboardToolbar({ resource, ask }: AnklDashboardToo
         variant="outline"
         size="sm"
         onClick={handleSaveAsSpace}
-        aria-label="Save dashboard as a Space"
-        className="gap-1.5"
+        aria-label={localize('com_ankl_dashboard_save_label')}
       >
         <LayoutGrid className="size-4" aria-hidden="true" />
-        <span className="hidden sm:inline">Save as Space</span>
+        <span className="hidden sm:inline">{localize('com_ankl_dashboard_save')}</span>
       </Button>
     </div>
   );

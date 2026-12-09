@@ -2,9 +2,11 @@ import React, { useState } from 'react';
 import { Button } from '@librechat/client';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { UIResource } from 'librechat-data-provider';
+import type { UIActionResult } from '@mcp-ui/client';
 import UIResourceRenderer, { isSupportedUIResource } from '~/components/MCPUIResource/Renderer';
-import { useMessagePartsHost } from '~/Providers/MessagePartsHostContext';
 import AnklDashboardToolbar, { isAnklDashboard } from '~/components/Ankl/AnklDashboardToolbar';
+import { useMessagePartsHost } from '~/Providers/MessagePartsHostContext';
+import { isAnklResource, runCardAction } from '~/components/Ankl/actions';
 import { cn, handleUIAction } from '~/utils';
 import { useLocalize } from '~/hooks';
 
@@ -18,10 +20,42 @@ const UIResourceCarousel: React.FC<UIResourceCarouselProps> = React.memo(({ uiRe
   const [showRightArrow, setShowRightArrow] = useState(true);
   const [isContainerHovered, setIsContainerHovered] = useState(false);
   const scrollContainerRef = React.useRef<HTMLDivElement>(null);
-  const ask = useMessagePartsHost().useMessagesAsk();
+  const host = useMessagePartsHost();
+  const ask = host.useMessagesAsk();
+  const showToast = host.useToast();
   const supportedUIResources = React.useMemo(
     () => uiResources.filter(isSupportedUIResource),
     [uiResources],
+  );
+
+  /** [ANKL] BOS cards route their clicks through the BOS contract; other frames stay stock. */
+  const onAction = React.useCallback(
+    async (resource: UIResource, result: UIActionResult) => {
+      if (!isAnklResource(resource.uri)) {
+        return handleUIAction(result, ask);
+      }
+      const outcome = await runCardAction(result);
+      if (outcome.kind === 'ask') {
+        ask({ text: outcome.text });
+      } else if (outcome.kind === 'done') {
+        showToast({
+          status: 'success',
+          message: localize(
+            outcome.intent === 'ankl:lock' ? 'com_ankl_card_locked' : 'com_ankl_card_done',
+          ),
+        });
+      } else if (outcome.kind === 'failed') {
+        let key: 'com_ankl_card_unknown' | 'com_ankl_card_forbidden' | 'com_ankl_card_failed' =
+          'com_ankl_card_failed';
+        if (outcome.code === 'unknown_intent') {
+          key = 'com_ankl_card_unknown';
+        } else if (outcome.status === 403) {
+          key = 'com_ankl_card_forbidden';
+        }
+        showToast({ status: 'error', message: localize(key) });
+      }
+    },
+    [ask, localize, showToast],
   );
 
   const handleScroll = React.useCallback(() => {
@@ -75,7 +109,7 @@ const UIResourceCarousel: React.FC<UIResourceCarouselProps> = React.memo(({ uiRe
         {isAnklDashboard(only) && <AnklDashboardToolbar resource={only} ask={ask} />}
         <UIResourceRenderer
           resource={only}
-          onUIAction={async (result) => handleUIAction(result, ask)}
+          onUIAction={(result) => onAction(only, result)}
           htmlProps={{
             autoResizeIframe: { width: true, height: true },
           }}
@@ -137,7 +171,7 @@ const UIResourceCarousel: React.FC<UIResourceCarouselProps> = React.memo(({ uiRe
               <div className="flex h-full flex-col">
                 <UIResourceRenderer
                   resource={uiResource}
-                  onUIAction={async (result) => handleUIAction(result, ask)}
+                  onUIAction={(result) => onAction(uiResource, result)}
                   htmlProps={{
                     autoResizeIframe: { width: true, height: true },
                   }}
