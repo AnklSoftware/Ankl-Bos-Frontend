@@ -23,6 +23,9 @@ const mockSidebarState = { isSmallScreen: true, expanded: false, setExpanded: je
 jest.mock('@librechat/client', () => ({
   useMediaQuery: () => false,
   useRemScale: () => 1,
+  // The ANKL Home button (Nav/AgentMarketplaceButton) renders these.
+  Button: ({ children }: { children?: ReactNode }) => <button>{children}</button>,
+  TooltipAnchor: ({ render }: { render?: ReactNode }) => <>{render}</>,
 }));
 
 jest.mock('~/hooks/Nav/useSidebarState', () => ({
