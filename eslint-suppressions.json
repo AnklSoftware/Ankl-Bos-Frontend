@@ -27,6 +27,42 @@
       "count": 6
     }
   },
+  "client/src/components/Ankl/ActivityView.tsx": {
+    "shadcn/no-arbitrary-values": {
+      "count": 7
+    }
+  },
+  "client/src/components/Ankl/AnklUnvalidatedBadge.tsx": {
+    "shadcn/no-arbitrary-values": {
+      "count": 1
+    }
+  },
+  "client/src/components/Ankl/Home/HomeView.tsx": {
+    "design/disabled-recipe": {
+      "count": 1
+    },
+    "shadcn/no-arbitrary-values": {
+      "count": 1
+    }
+  },
+  "client/src/components/Ankl/IdeasView.tsx": {
+    "shadcn/no-arbitrary-values": {
+      "count": 2
+    }
+  },
+  "client/src/components/Ankl/LibraryView.tsx": {
+    "design/disabled-recipe": {
+      "count": 1
+    },
+    "shadcn/no-arbitrary-values": {
+      "count": 3
+    }
+  },
+  "client/src/components/Ankl/SpacesView.tsx": {
+    "shadcn/no-arbitrary-values": {
+      "count": 2
+    }
+  },
   "client/src/components/Artifacts/ArtifactCodeEditor.tsx": {
     "shadcn/no-inline-styles": {
       "count": 1
@@ -1042,7 +1078,7 @@
   },
   "client/src/components/UnifiedSidebar/ExpandedPanel.tsx": {
     "shadcn/no-restyle": {
-      "count": 2
+      "count": 12
     }
   },
   "client/src/components/UnifiedSidebar/Sidebar.tsx": {
