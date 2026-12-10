@@ -1,43 +1,89 @@
-import { useCallback } from 'react';
+import { useRef, useMemo, useCallback } from 'react';
 import { useDrop } from 'react-dnd';
 import { useToastContext } from '@librechat/client';
 import { NativeTypes } from 'react-dnd-html5-backend';
+import { isAssistantsEndpoint } from 'librechat-data-provider';
 import type { DropTargetMonitor } from 'react-dnd';
+import { useChatContext } from '~/Providers/ChatContext';
+import useFileUploadRouter from './useFileUploadRouter';
+import { useUploadModalContext } from '~/Providers';
+import useUploadOptions from './useUploadOptions';
 import useLocalize from '../useLocalize';
 
-/**
- * [ANKL] Native drag-and-drop file upload is neutralized.
- *
- * LibreChat's native drop routed a dropped file into the (now removed) native
- * upload destinations — which go nowhere in our product. A user dropping a .zip
- * (or anything) onto the chat used to silently attach-to-nowhere, the exact
- * dead-end the founder flagged. We no longer route drops into the native
- * pipeline; instead we tell the user where the one real attach control is: the
- * ANKL dataset-ingest paperclip in the composer (CSV/JSON).
- *
- * `canDrop` is forced false so the drag overlay never lights up (no false promise
- * that a drop will land), but we still claim the drop so the browser does not
- * navigate away to the dropped file.
- *
- * TODO [ANKL]: route a dropped CSV/JSON straight into the ANKL ingest path
- * (`AnklIngestButton` / `POST /api/ankl/ingest`) instead of only pointing at it.
- * That needs a shared ingest entry point the drop target can call without the
- * composer's `submitMessage` in scope; deferred to keep this change minimal.
- */
 export default function useDragHelpers() {
   const { showToast } = useToastContext();
   const localize = useLocalize();
+  const { conversation } = useChatContext();
+
+  const isAssistants = useMemo(
+    () => isAssistantsEndpoint(conversation?.endpoint),
+    [conversation?.endpoint],
+  );
+
+  const { getOptions, isConfigResolved, isUnifiedMode, uploadsDisabled } = useUploadOptions();
+  const routeFiles = useFileUploadRouter();
+  const { openModal } = useUploadModalContext();
+
+  /** Use refs to avoid re-creating the drop handler */
+  const conversationRef = useRef(conversation);
+  const getOptionsRef = useRef(getOptions);
+  const isConfigResolvedRef = useRef(isConfigResolved);
+  const isUnifiedModeRef = useRef(isUnifiedMode);
+  const uploadsDisabledRef = useRef(uploadsDisabled);
+  const routeFilesRef = useRef(routeFiles);
+  const openModalRef = useRef(openModal);
+  const isAssistantsRef = useRef(isAssistants);
+
+  conversationRef.current = conversation;
+  getOptionsRef.current = getOptions;
+  isConfigResolvedRef.current = isConfigResolved;
+  isUnifiedModeRef.current = isUnifiedMode;
+  uploadsDisabledRef.current = uploadsDisabled;
+  routeFilesRef.current = routeFiles;
+  openModalRef.current = openModal;
+  isAssistantsRef.current = isAssistants;
 
   const handleDrop = useCallback(
     (item: { files: File[] }) => {
-      if (!item?.files?.length) {
+      /* Both answers come from the hook the attach menu and the paste path already use.
+       * Resolving the endpoint config here as well missed an agent's provider entry, so a
+       * named custom provider's rules applied to one flow and not the others. */
+      if (uploadsDisabledRef.current) {
+        showToast({ message: localize('com_ui_attach_error_disabled'), status: 'error' });
         return;
       }
-      // Point the user at the one real attach control rather than failing silently.
-      showToast({
-        message: localize('com_ui_ankl_drop_use_dataset_button'),
-        status: 'warning',
-      });
+      /* Neither answer is safe before the config lands: offering the chooser sends an
+       * explicit destination on a unified deployment, and skipping it sends none on a
+       * legacy one, which the server refuses. Say so instead of guessing. */
+      if (!isConfigResolvedRef.current) {
+        showToast({ message: localize('com_ui_attach_error_pending'), status: 'warning' });
+        return;
+      }
+
+      /** Assistants do not use the upload-option flow */
+      if (isAssistantsRef.current) {
+        routeFilesRef.current(item.files);
+        return;
+      }
+
+      /* Unified mode decides the destination from the file itself, so a drop must not
+       * present the chooser the attach button no longer shows. Offering it here would let
+       * the same file be delivered differently depending on how it was added. */
+      if (isUnifiedModeRef.current) {
+        routeFilesRef.current(item.files);
+        return;
+      }
+
+      const options = getOptionsRef.current(item.files);
+      if (options.length === 0) {
+        showToast({ message: localize('com_error_files_unsupported'), status: 'error' });
+        return;
+      }
+      if (options.length === 1) {
+        routeFilesRef.current(item.files, options[0]);
+        return;
+      }
+      openModalRef.current(item.files);
     },
     [showToast, localize],
   );
@@ -45,16 +91,17 @@ export default function useDragHelpers() {
   const [{ canDrop, isOver }, drop] = useDrop(
     () => ({
       accept: [NativeTypes.FILE],
-      /* Still claim the drop (so the browser does not open the file), but route
-         it to the ANKL notice above instead of the removed native pipeline. */
+      /**
+       * A drop belongs to the innermost target under it: a conversation open beside the chat
+       * has its own, inside the page's. The page's target neither takes such a drop nor lights
+       * up for it.
+       */
       drop: (item: { files: File[] }, monitor: DropTargetMonitor) => {
         if (!monitor.didDrop()) {
           handleDrop(item);
         }
       },
-      /* [ANKL] Forced false: the overlay must not light up for a drop that will
-         not attach anywhere. */
-      canDrop: () => false,
+      canDrop: () => true,
       collect: (monitor: DropTargetMonitor) => ({
         isOver: monitor.isOver({ shallow: true }),
         canDrop: monitor.canDrop(),
