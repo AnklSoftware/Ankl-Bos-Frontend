@@ -566,6 +566,8 @@
   "com_ankl_kpi_heading": "Key numbers",
   "com_ankl_kpi_loading": "Loading…",
   "com_ankl_kpi_title": "{{name}} key number",
+  "com_ankl_unvalidated": "working / unvalidated",
+  "com_ankl_unvalidated_title": "Working / unvalidated: an exploratory answer over working context. Not an official, owner-approved number.",
   "com_ankl_card_unknown": "This card action isn't supported yet.",
   "com_ankl_coming_soon_phase": "Coming soon · {{phase}}",
   "com_ankl_dashboard_download": "Download",
