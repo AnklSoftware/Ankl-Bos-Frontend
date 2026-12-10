@@ -4,6 +4,7 @@ const request = require('supertest');
 const resolvedConfig = {
   projects: {
     maxFiles: 3,
+    maxSpaces: 2,
     maxInstructionsLength: 120,
     maxDescriptionLength: 80,
   },
@@ -22,6 +23,8 @@ const mockCreateProjectHandlers = jest.fn(() => ({
   listAvailableProjectFiles: mockHandler,
   addProjectFile: mockHandler,
   removeProjectFile: mockHandler,
+  addProjectSpace: mockHandler,
+  removeProjectSpace: mockHandler,
 }));
 const mockRequireJwtAuth = jest.fn((req, _res, next) => {
   req.user = { id: 'project-user', tenantId: 'tenant-a' };
@@ -42,6 +45,8 @@ jest.mock('~/models', () => ({
   assignConversationToProject: jest.fn(),
   addChatProjectFile: jest.fn(),
   removeChatProjectFile: jest.fn(),
+  addChatProjectSpace: jest.fn(),
+  removeChatProjectSpace: jest.fn(),
   getProjectFiles: jest.fn(),
   getAvailableProjectFiles: jest.fn(),
 }));
@@ -87,6 +92,18 @@ const routeCases = [
     name: 'remove project files',
     method: 'delete',
     path: '/api/projects/project-id/files/file-id',
+    resolvesConfig: false,
+  },
+  {
+    name: 'add project spaces',
+    method: 'post',
+    path: '/api/projects/project-id/spaces',
+    resolvesConfig: true,
+  },
+  {
+    name: 'remove project spaces',
+    method: 'delete',
+    path: '/api/projects/project-id/spaces/space-id',
     resolvesConfig: false,
   },
   {
