@@ -13,6 +13,8 @@ const handlers = createProjectHandlers({
   assignConversationToProject: db.assignConversationToProject,
   addChatProjectFile: db.addChatProjectFile,
   removeChatProjectFile: db.removeChatProjectFile,
+  addChatProjectSpace: db.addChatProjectSpace,
+  removeChatProjectSpace: db.removeChatProjectSpace,
   getProjectFiles: db.getProjectFiles,
   getAvailableProjectFiles: db.getAvailableProjectFiles,
 });
@@ -24,6 +26,8 @@ router.get('/:projectId/files/available', handlers.listAvailableProjectFiles);
 router.get('/:projectId/files', handlers.listProjectFiles);
 router.post('/:projectId/files', configMiddleware, handlers.addProjectFile);
 router.delete('/:projectId/files/:fileId', handlers.removeProjectFile);
+router.post('/:projectId/spaces', configMiddleware, handlers.addProjectSpace);
+router.delete('/:projectId/spaces/:spaceId', handlers.removeProjectSpace);
 router.get('/:projectId', handlers.getProject);
 router.patch('/:projectId', configMiddleware, handlers.updateProject);
 router.delete('/:projectId', handlers.deleteProject);
