@@ -183,6 +183,19 @@ export async function ingest(input: {
   return postJson<typeof input, IngestResult>('/api/ankl/ingest', input);
 }
 
+/**
+ * `POST /api/ankl/browser-ingest` → fetch a public/synthetic URL server-side and
+ * ingest it like `/ingest` (admin/analyst only; others get 403 `forbidden`). Same
+ * assessment shape as `ingest`; counts are the server's and rendered as-is.
+ */
+export async function browserIngest(input: {
+  url: string;
+  name: string;
+  format: 'csv' | 'json';
+}): Promise<IngestResult> {
+  return postJson<typeof input, IngestResult>('/api/ankl/browser-ingest', input);
+}
+
 /* ── [ANKL] Connections / business-logic library (non-authoritative) ─────────── */
 
 /**
