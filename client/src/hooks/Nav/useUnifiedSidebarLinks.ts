@@ -82,7 +82,7 @@ export default function useUnifiedSidebarLinks() {
      * (Master Plan §2.2/§2.3). Each navigates to a static ComingSoon route; no
      * data or logic. Always shown so the shell communicates the full product. */
     const anklLinks: NavLink[] = ANKL_NAV_FEATURES.map((feature) => ({
-      title: feature.label,
+      title: feature.title,
       label: '',
       icon: feature.icon,
       id: `ankl-${feature.path}`,

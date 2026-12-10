@@ -13,9 +13,10 @@
  * truth so live and fixture modes stay shape-compatible.
  */
 import { useEffect, useState } from 'react';
-import type { Space } from '../fixtures/spaces';
+import { request } from 'librechat-data-provider';
 import type { ActivityRecord } from '../fixtures/activity';
 import type { SuggestedQuestion } from '../fixtures/ideas';
+import type { Space } from '../fixtures/spaces';
 
 /**
  * Live mode flag. When '1', surfaces load from the BFF; otherwise they use
@@ -23,45 +24,47 @@ import type { SuggestedQuestion } from '../fixtures/ideas';
  */
 export const ANKL_LIVE = import.meta.env.VITE_ANKL_LIVE === '1';
 
-/** GET a same-origin JSON endpoint; throw on any non-2xx. */
-async function getJson<T>(path: string): Promise<T> {
-  const res = await fetch(path, {
-    method: 'GET',
-    headers: { Accept: 'application/json' },
-    credentials: 'same-origin',
-  });
-  if (!res.ok) {
-    throw new Error(`ANKL BFF ${path} failed: ${res.status} ${res.statusText}`);
+/** A non-2xx BFF reply. `code` is the server's stable error code (`{error}` or `{code}`), if any. */
+export class AnklError extends Error {
+  constructor(
+    readonly path: string,
+    readonly status: number,
+    readonly code: string,
+  ) {
+    super(`ANKL BFF ${path} failed: ${status}${code ? ` ${code}` : ''}`);
+    this.name = 'AnklError';
   }
-  return (await res.json()) as T;
+}
+
+type Failure = { response?: { status?: number; data?: { error?: string; code?: string } } };
+
+function toAnklError(path: string, err: unknown): unknown {
+  const response = (err as Failure | null)?.response;
+  if (response?.status == null) {
+    return err;
+  }
+  return new AnklError(path, response.status, response.data?.error ?? response.data?.code ?? '');
 }
 
 /**
- * [ANKL] POST a same-origin JSON endpoint. On a non-2xx, tries to surface the
- * server's error `code`/`message` (the BFF returns `{code}` bodies on 400/401)
- * so callers can show a friendly, specific message. This is still presentational
- * transport only — it never parses or recomputes any number from the response.
+ * The shell's authenticated request client: it carries the LibreChat session token
+ * (the proxy's `requireJwtAuth` refuses a bare `fetch`) and refreshes it on expiry.
  */
-async function postJson<TBody, TResp>(path: string, body: TBody): Promise<TResp> {
-  const res = await fetch(path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    credentials: 'same-origin',
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    let code = '';
-    try {
-      const payload = (await res.json()) as { code?: string; message?: string } | null;
-      code = payload?.code || payload?.message || '';
-    } catch {
-      // body was not JSON — fall through to the status text
-    }
-    throw new Error(
-      `ANKL BFF ${path} failed: ${res.status}${code ? ` ${code}` : ` ${res.statusText}`}`,
-    );
+async function getJson<T>(path: string): Promise<T> {
+  try {
+    return await request.get<T>(path);
+  } catch (err) {
+    throw toAnklError(path, err);
   }
-  return (await res.json()) as TResp;
+}
+
+/** POST through the authenticated client; throws `AnklError` with the server's code on a non-2xx. */
+export async function postJson<TBody, TResp>(path: string, body: TBody): Promise<TResp> {
+  try {
+    return (await request.post(path, body)) as TResp;
+  } catch (err) {
+    throw toAnklError(path, err);
+  }
 }
 
 /** Shape returned by the server-side chart render for a Space. */
@@ -108,10 +111,7 @@ export async function getSpaces(): Promise<Space[]> {
  * (plus lineage + result_id). The `html` is rendered as-is in a sandboxed iframe;
  * React never parses or recomputes the numbers inside it.
  */
-export async function renderSpace(
-  id: string,
-  chartType: string,
-): Promise<RenderedSpace> {
+export async function renderSpace(id: string, chartType: string): Promise<RenderedSpace> {
   const query = chartType ? `?chart_type=${encodeURIComponent(chartType)}` : '';
   const body = await getJson<{
     space_id: string;
@@ -126,16 +126,12 @@ export async function renderSpace(
 
 /** `GET /api/ankl/activity/{trace_id}` → a self-scoped ActivityRecord. */
 export async function getActivity(traceId: string): Promise<ActivityRecord> {
-  return getJson<ActivityRecord>(
-    `/api/ankl/activity/${encodeURIComponent(traceId)}`,
-  );
+  return getJson<ActivityRecord>(`/api/ankl/activity/${encodeURIComponent(traceId)}`);
 }
 
 /** `GET /api/ankl/ideas` → the caller's role-scoped suggested questions. */
 export async function getIdeas(): Promise<SuggestedQuestion[]> {
-  const body = await getJson<{ questions: SuggestedQuestion[] }>(
-    '/api/ankl/ideas',
-  );
+  const body = await getJson<{ questions: SuggestedQuestion[] }>('/api/ankl/ideas');
   return body.questions;
 }
 
@@ -241,10 +237,7 @@ export interface AsyncState<T> {
  * works in the unauthenticated dev gallery too. Re-runs when `deps` change and
  * drops results from a stale load (last-write-wins by a mounted guard).
  */
-export function useAsync<T>(
-  fn: () => Promise<T>,
-  deps: ReadonlyArray<unknown>,
-): AsyncState<T> {
+export function useAsync<T>(fn: () => Promise<T>, deps: ReadonlyArray<unknown>): AsyncState<T> {
   const [state, setState] = useState<AsyncState<T>>({
     data: null,
     loading: true,

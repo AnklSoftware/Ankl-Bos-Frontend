@@ -5,6 +5,7 @@ import type { ComponentProps } from 'react';
 import UIResourceCarousel from '~/components/Chat/Messages/Content/UIResourceCarousel';
 import { handleUIAction } from '~/utils';
 
+const mockShowToast = jest.fn();
 jest.mock(
   '@librechat/client',
   () => ({
@@ -13,6 +14,7 @@ jest.mock(
       size: _size,
       ...props
     }: ComponentProps<'button'> & { variant?: string; size?: string }) => <button {...props} />,
+    useToastContext: () => ({ showToast: mockShowToast }),
   }),
   { virtual: true },
 );
@@ -29,7 +31,10 @@ jest.mock('~/Providers/MCPAppsPolicyContext', () => ({
 // Mock the UIResourceRenderer component
 jest.mock('@mcp-ui/client', () => ({
   UIResourceRenderer: ({ resource, onUIAction }: any) => (
-    <div data-testid="ui-resource-renderer" onClick={() => onUIAction({ action: 'test' })}>
+    <div
+      data-testid="ui-resource-renderer"
+      onClick={() => onUIAction(resource.testAction ?? { action: 'test' })}
+    >
       {resource.text || 'UI Resource'}
     </div>
   ),
@@ -364,5 +369,36 @@ describe('UIResourceCarousel', () => {
 
     // Component should not re-render with same props (React.memo)
     expect(firstRender.length).toBe(secondRender.length);
+  });
+
+  it('routes BOS card prompts to the next turn instead of the stock handler', async () => {
+    const card = {
+      resourceId: 'card',
+      uri: 'ui://ankl/card/1',
+      mimeType: 'text/html',
+      text: 'Card',
+      testAction: { type: 'prompt', payload: { prompt: 'R&amp;D by quarter' } },
+    } as UIResource;
+    render(<UIResourceCarousel uiResources={[card]} />);
+    fireEvent.click(await screen.findByTestId('ui-resource-renderer'));
+    await waitFor(() => expect(mockAsk).toHaveBeenCalledWith({ text: 'R&D by quarter' }));
+    expect(mockHandleUIAction).not.toHaveBeenCalled();
+  });
+
+  it('refuses an unknown BOS intent with an error toast', async () => {
+    const card = {
+      resourceId: 'card',
+      uri: 'ui://ankl/card/2',
+      mimeType: 'text/html',
+      text: 'Card',
+      testAction: { type: 'intent', payload: { intent: 'ankl:nope', params: {} } },
+    } as UIResource;
+    render(<UIResourceCarousel uiResources={[card]} />);
+    fireEvent.click(await screen.findByTestId('ui-resource-renderer'));
+    await waitFor(() =>
+      expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({ status: 'error' })),
+    );
+    expect(mockAsk).not.toHaveBeenCalled();
+    expect(mockHandleUIAction).not.toHaveBeenCalled();
   });
 });
