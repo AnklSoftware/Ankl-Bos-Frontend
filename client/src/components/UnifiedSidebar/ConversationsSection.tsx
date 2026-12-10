@@ -240,10 +240,7 @@ const ConversationsSection = memo(() => {
             {/* `min-h-full` keeps the sections filling a tall sidebar, so the chats
             list still claims the space below them when there is little to show. */}
             <div ref={setScrollContent} className="flex min-h-full flex-col">
-              {/* [ANKL] Hide the Libre "Projects" section from the ANKL nav — Spaces is
-                  the ANKL product's saved-composition surface, and Projects competes with
-                  it (interface.projects:false via config did not take, so hide it here). */}
-              {false && !search.query && (
+              {!search.query && (
                 <ProjectsSection toggleNav={toggleNav} isAuthenticated={isAuthenticated} />
               )}
               {!search.query && (
