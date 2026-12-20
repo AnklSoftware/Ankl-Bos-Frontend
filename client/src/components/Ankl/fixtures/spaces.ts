@@ -43,6 +43,13 @@ export interface Widget {
   authorization: 'viewer';
 }
 
+/** One step of a composed Space (BOS `save_composition`), e.g. query → render. */
+export interface SpaceStep {
+  step_id: string;
+  primitive: string;
+  params: Record<string, unknown>;
+}
+
 /** A persistent, declarative composition that re-runs for whoever opens it. */
 export interface Space {
   id: string;
@@ -51,6 +58,8 @@ export interface Space {
   firm_id: string;
   company_id: string;
   widgets: Widget[];
+  /** Composed Spaces carry steps and an empty `widgets` list. */
+  steps?: SpaceStep[];
   sharing: 'owner_only';
   created_at: string;
   updated_at: string;

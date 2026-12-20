@@ -11,15 +11,9 @@
  * `validated` is the server's flag, forwarded as-is.
  */
 import { FlaskConical } from 'lucide-react';
+import { useLocalize } from '~/hooks';
 
-// TODO(ankl): mount this badge in the chat message render path. A `query` result
-// with `validated:false` currently surfaces through LibreChat's generic MCP
-// tool-result rendering, which this overlay intentionally does not modify (keeps
-// parsing/business-logic out of upstream render code). When the shell exposes the
-// ANKL query result shape to the client (result_id + validated flag), render
-// <AnklUnvalidatedBadge validated={result.validated} /> at that result. Until then
-// the injected ingest prompt tells the model its exploratory answers are working/
-// unvalidated, and this component is the ready-made marker to drop in.
+// Mounted by `AnklQueryBadge`, which reads the flag off the `query` tool output.
 
 interface AnklUnvalidatedBadgeProps {
   /**
@@ -32,20 +26,18 @@ interface AnklUnvalidatedBadgeProps {
 }
 
 /** Renders the non-authoritative marker iff the result is `validated: false`. */
-export default function AnklUnvalidatedBadge({
-  validated,
-  className,
-}: AnklUnvalidatedBadgeProps) {
+export default function AnklUnvalidatedBadge({ validated, className }: AnklUnvalidatedBadgeProps) {
+  const localize = useLocalize();
   if (validated !== false) {
     return null;
   }
   return (
     <span
-      title="Working / unvalidated — an exploratory answer over working context. Not an official, owner-approved number."
-      className={`border-border-medium bg-surface-tertiary text-text-tertiary inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium tracking-wide ${className ?? ''}`}
+      title={localize('com_ankl_unvalidated_title')}
+      className={`border-border-medium bg-surface-tertiary text-text-tertiary inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium tracking-wide ${className ?? ''}`}
     >
       <FlaskConical className="h-3 w-3" aria-hidden="true" />
-      working / unvalidated
+      {localize('com_ankl_unvalidated')}
     </span>
   );
 }

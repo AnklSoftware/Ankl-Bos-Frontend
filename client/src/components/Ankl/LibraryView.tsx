@@ -15,25 +15,13 @@
  * follows the same live/fixture gating as the other surfaces.
  */
 import { useCallback, useMemo, useState } from 'react';
-import type { ReactNode } from 'react';
-import {
-  BookOpen,
-  Search,
-  Plug,
-  FileText,
-  Loader2,
-  AlertTriangle,
-  Plus,
-  Info,
-} from 'lucide-react';
+import { Button } from '@librechat/client';
+import { BookOpen, Search, Plug, FileText, Loader2, AlertTriangle, Plus, Info } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import {
-  ANKL_LIVE,
-  getLibrary,
-  saveLibrary,
-  useAsync,
-  type LibraryEntry,
-} from './api/anklClient';
+import type { ReactNode } from 'react';
+import { ANKL_LIVE, getLibrary, saveLibrary, useAsync, type LibraryEntry } from './api/anklClient';
+import DatasetsSection from './DatasetsSection';
+import { useLocalize } from '~/hooks';
 
 /** A readable title for an entry, tolerant of the library's permissive shape. */
 function entryTitle(entry: LibraryEntry): string {
@@ -59,6 +47,7 @@ function entryKind(entry: LibraryEntry): string {
 }
 
 function EntryCard({ entry }: { entry: LibraryEntry }) {
+  const localize = useLocalize();
   const Icon = entryIcon(entry);
   const body = entryBody(entry);
   const tags = entry.tags ?? [];
@@ -71,7 +60,7 @@ function EntryCard({ entry }: { entry: LibraryEntry }) {
           </div>
           <span className="text-text-primary text-sm font-semibold">{entryTitle(entry)}</span>
         </div>
-        <span className="text-text-tertiary border-border-medium shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium tracking-wide uppercase">
+        <span className="text-text-tertiary border-border-medium text-2xs shrink-0 rounded-full border px-2 py-0.5 font-medium tracking-wide uppercase">
           {entryKind(entry)}
         </span>
       </div>
@@ -81,20 +70,35 @@ function EntryCard({ entry }: { entry: LibraryEntry }) {
           {tags.map((tag) => (
             <span
               key={tag}
-              className="text-text-tertiary bg-surface-tertiary rounded-full px-2 py-0.5 text-[11px]"
+              className="text-text-tertiary bg-surface-tertiary text-2xs rounded-full px-2 py-0.5"
             >
               {tag}
             </span>
           ))}
         </div>
       )}
-      {entry.source && <span className="text-text-tertiary text-[11px]">Source · {entry.source}</span>}
+      {entry.source && (
+        <span className="text-text-tertiary text-2xs">
+          {localize('com_ankl_library_source', { 0: entry.source })}
+        </span>
+      )}
     </div>
   );
 }
 
 /** Shared page chrome for the Library surface. */
-function LibraryShell({ toolbar, body, footer }: { toolbar: ReactNode; body: ReactNode; footer: string }) {
+function LibraryShell({
+  toolbar,
+  body,
+  footer,
+  datasets,
+}: {
+  toolbar: ReactNode;
+  body: ReactNode;
+  footer: string;
+  datasets?: ReactNode;
+}) {
+  const localize = useLocalize();
   return (
     <div className="bg-surface-primary text-text-primary flex h-full w-full min-w-0 flex-col overflow-y-auto p-6">
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
@@ -103,9 +107,9 @@ function LibraryShell({ toolbar, body, footer }: { toolbar: ReactNode; body: Rea
             <BookOpen className="h-6 w-6" aria-hidden="true" />
           </div>
           <div className="flex flex-col gap-1">
-            <h1 className="text-2xl font-semibold">Library</h1>
+            <h1 className="text-2xl font-semibold">{localize('com_ankl_nav_library')}</h1>
             <p className="text-text-secondary text-sm leading-relaxed">
-              Connection quick-starts and your saved business-logic decisions.
+              {localize('com_ankl_library_subtitle')}
             </p>
           </div>
         </header>
@@ -113,12 +117,10 @@ function LibraryShell({ toolbar, body, footer }: { toolbar: ReactNode; body: Rea
         {/* Non-authoritative notice: nothing here is an official number. */}
         <div className="border-border-medium text-text-tertiary flex items-start gap-2 rounded-lg border border-dashed p-3 text-xs">
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>
-            Reference material — quick-starts and saved decisions. Non-authoritative: never shown as
-            an official number.
-          </span>
+          <span>{localize('com_ankl_library_notice')}</span>
         </div>
 
+        {datasets}
         {toolbar}
         {body}
 
@@ -140,6 +142,7 @@ function LibraryToolbar({
   onToggleSave: () => void;
   saveOpen: boolean;
 }) {
+  const localize = useLocalize();
   return (
     <div className="flex flex-wrap items-center gap-3">
       <div className="border-border-medium bg-surface-secondary focus-within:border-brand-purple/50 flex flex-1 items-center gap-2 rounded-lg border px-3 py-2">
@@ -160,7 +163,7 @@ function LibraryToolbar({
         className="border-brand-purple/40 text-brand-purple hover:bg-brand-purple/10 inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition-colors"
       >
         <Plus className="h-4 w-4" aria-hidden="true" />
-        Save a decision
+        {localize('com_ankl_library_save_open')}
       </button>
     </div>
   );
@@ -172,6 +175,7 @@ function LibraryToolbar({
  * refreshes the list so the new saved decision appears.
  */
 function SaveDecisionForm({ onSaved }: { onSaved: () => void }) {
+  const localize = useLocalize();
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
@@ -194,7 +198,6 @@ function SaveDecisionForm({ onSaved }: { onSaved: () => void }) {
         // The server owns authorization (owner-only) and the real error; surface a
         // friendly line. A 401/403 here means the caller is not the owner.
         setNote('Could not save. Saving a decision is owner-only.');
-        // eslint-disable-next-line no-console
         console.error('[ANKL overlay] saveLibrary failed', err);
       } finally {
         setBusy(false);
@@ -225,14 +228,10 @@ function SaveDecisionForm({ onSaved }: { onSaved: () => void }) {
         className="border-border-medium bg-surface-primary text-text-primary placeholder:text-text-tertiary focus:border-brand-purple/50 rounded-lg border px-3 py-2 text-sm outline-none"
       />
       <div className="flex items-center gap-3">
-        <button
-          type="submit"
-          disabled={busy || !title.trim()}
-          className="bg-brand-purple hover:bg-brand-purple/90 disabled:opacity-50 inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-white transition-colors"
-        >
+        <Button variant="submit" type="submit" disabled={busy || !title.trim()}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-          Save decision
-        </button>
+          {localize('com_ankl_library_save')}
+        </Button>
         {note && (
           <span role="status" className="text-text-tertiary text-xs">
             {note}
@@ -245,6 +244,7 @@ function SaveDecisionForm({ onSaved }: { onSaved: () => void }) {
 
 /** Live Library view — list + search + owner save, all against the BFF. */
 function LibraryViewLive() {
+  const localize = useLocalize();
   const [query, setQuery] = useState('');
   const [saveOpen, setSaveOpen] = useState(false);
   // A reload nonce lets a successful save re-fetch the list.
@@ -262,14 +262,14 @@ function LibraryViewLive() {
     body = (
       <div className="text-text-tertiary flex min-h-[12rem] flex-col items-center justify-center gap-2 text-sm">
         <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-        <span>Searching the library…</span>
+        <span>{localize('com_ankl_library_searching')}</span>
       </div>
     );
   } else if (error) {
     body = (
       <div className="border-border-medium bg-surface-secondary text-text-tertiary flex min-h-[12rem] flex-col items-center justify-center gap-2 rounded-2xl border p-6 text-sm">
         <AlertTriangle className="h-5 w-5" aria-hidden="true" />
-        <span>Could not load the library. {error.message}</span>
+        <span>{localize('com_ankl_library_error')}</span>
       </div>
     );
   } else if (entries.length === 0) {
@@ -291,6 +291,7 @@ function LibraryViewLive() {
 
   return (
     <LibraryShell
+      datasets={<DatasetsSection />}
       footer="ANKL_BOS · live · reference material (non-authoritative)"
       toolbar={
         <div className="flex flex-col gap-3">
@@ -314,6 +315,7 @@ function LibraryViewLive() {
  * surface is recognisable without a BFF.
  */
 function LibraryViewFixture() {
+  const localize = useLocalize();
   const [query, setQuery] = useState('');
   return (
     <LibraryShell
@@ -324,7 +326,7 @@ function LibraryViewFixture() {
       body={
         <div className="text-text-tertiary flex min-h-[12rem] flex-col items-center justify-center gap-2 text-sm">
           <BookOpen className="h-5 w-5" aria-hidden="true" />
-          <span>The library loads from the server in the live build.</span>
+          <span>{localize('com_ankl_library_fixture')}</span>
         </div>
       }
     />
