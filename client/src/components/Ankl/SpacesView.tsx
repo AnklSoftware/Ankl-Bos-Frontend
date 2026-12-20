@@ -16,6 +16,7 @@ import type { ReactNode } from 'react';
 import type { Space, Widget } from './fixtures/spaces';
 import { ANKL_LIVE, getSpaces, renderSpace, useAsync } from './api/anklClient';
 import { MOCK_SPACES, mockSeries } from './fixtures/spaces';
+import { displayWidgets } from './fixtures/steps';
 import AddToProject from './AddToProject';
 import { useLocalize } from '~/hooks';
 
@@ -154,7 +155,7 @@ function SpaceCard({
   onSelect: () => void;
 }) {
   const localize = useLocalize();
-  const widget = space.widgets[0];
+  const widget = displayWidgets(space)[0];
   const Icon = widget ? widgetIcon(widget) : LayoutGrid;
 
   return (
@@ -300,7 +301,7 @@ function SpacesViewFixture() {
   const localize = useLocalize();
   const [selectedId, setSelectedId] = useState<string | null>(MOCK_SPACES[0]?.id ?? null);
   const selected = MOCK_SPACES.find((s) => s.id === selectedId) ?? null;
-  const selectedWidget = selected?.widgets[0] ?? null;
+  const selectedWidget = selected ? (displayWidgets(selected)[0] ?? null) : null;
 
   return (
     <SpacesShell
@@ -320,7 +321,9 @@ function SpacesViewFixture() {
             <WidgetRenderer widget={selectedWidget} />
           </>
         ) : (
-          <Placeholder>{localize('com_ankl_spaces_select')}</Placeholder>
+          <Placeholder>
+            {localize(selected ? 'com_ankl_spaces_no_content' : 'com_ankl_spaces_select')}
+          </Placeholder>
         )
       }
     />
@@ -334,11 +337,12 @@ function SpacesViewFixture() {
  */
 function LiveSpaceDetail({ space }: { space: Space }) {
   const localize = useLocalize();
-  const widget = space.widgets[0] ?? null;
+  const widget = displayWidgets(space)[0] ?? null;
   const chartType = widget?.chart_type ?? 'bar';
+  const hasWidget = widget !== null;
   const { data, loading, error } = useAsync(
-    () => renderSpace(space.id, chartType),
-    [space.id, chartType],
+    () => (hasWidget ? renderSpace(space.id, chartType) : Promise.resolve(null)),
+    [space.id, chartType, hasWidget],
   );
 
   return (
@@ -349,15 +353,16 @@ function LiveSpaceDetail({ space }: { space: Space }) {
         actions={<AddToProject spaceId={space.id} name={space.name} />}
       />
 
-      {loading && (
+      {!hasWidget && <Placeholder>{localize('com_ankl_spaces_no_content')}</Placeholder>}
+      {hasWidget && loading && (
         <StatusBlock icon={Loader2} spinning>
           {localize('com_ankl_spaces_rerunning')}
         </StatusBlock>
       )}
-      {!loading && error && (
+      {hasWidget && !loading && error && (
         <StatusBlock icon={AlertTriangle}>{localize('com_ankl_spaces_render_error')}</StatusBlock>
       )}
-      {!loading && !error && data && (
+      {hasWidget && !loading && !error && data && (
         <div className="flex flex-col gap-4">
           <iframe
             sandbox=""

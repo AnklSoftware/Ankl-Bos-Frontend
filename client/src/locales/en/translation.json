@@ -13,6 +13,7 @@
   "com_ankl_spaces_by": "by {{dimensions}}",
   "com_ankl_spaces_chart_title": "{{name}} chart",
   "com_ankl_spaces_empty": "No saved Spaces yet.",
+  "com_ankl_spaces_no_content": "This Space has nothing to show yet.",
   "com_ankl_spaces_empty_hint": "Save a Space to see it here.",
   "com_ankl_spaces_footer_live": "ANKL_BOS · live",
   "com_ankl_spaces_footer_preview": "ANKL_BOS · preview · sample data",
