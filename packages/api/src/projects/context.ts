@@ -4,11 +4,18 @@ import type { CanonicalProjectResource, GetProjectFiles } from './resources';
 import { PARTIAL_RESOLVED_CONVERSATION } from '../agents/conversationSymbols';
 import { resolveChatProjectResources } from './resources';
 
+export interface ResolvedProjectSpace {
+  space_id: string;
+  name: string;
+}
+
 export interface ResolvedChatProjectContext {
   projectId: string;
   contextRevision: number;
   instructions: string;
   file_ids: string[];
+  /** BOS Spaces referenced by the project; only the reference, never Space data. */
+  spaces?: readonly ResolvedProjectSpace[];
   /** Owner-scoped canonical file metadata, with no extracted content. */
   resources: readonly CanonicalProjectResource[];
 }
@@ -19,7 +26,10 @@ export type ConversationSnapshot = Partial<IConversation> & {
   tenantId?: string | null;
 };
 
-type ProjectSnapshot = Pick<IChatProject, 'instructions' | 'contextRevision' | 'file_ids'> & {
+type ProjectSnapshot = Pick<
+  IChatProject,
+  'instructions' | 'contextRevision' | 'file_ids' | 'spaces'
+> & {
   _id?: { toString(): string } | string;
   tenantId?: string | null;
 };
@@ -248,6 +258,13 @@ export async function resolveChatProjectContext(
   const file_ids = Array.isArray(project.file_ids)
     ? project.file_ids.filter((fileId): fileId is string => typeof fileId === 'string')
     : [];
+  const spaces = Array.isArray(project.spaces)
+    ? project.spaces.flatMap((space) =>
+        typeof space?.space_id === 'string' && typeof space.name === 'string'
+          ? [{ space_id: space.space_id, name: space.name }]
+          : [],
+      )
+    : [];
   const resources =
     includeResources === false
       ? []
@@ -265,6 +282,7 @@ export async function resolveChatProjectContext(
         : 0,
     instructions: typeof project.instructions === 'string' ? project.instructions : '',
     file_ids,
+    spaces,
     resources,
   };
 }
@@ -281,15 +299,59 @@ export function getChatProjectContextKey(
     resource.availability,
     resource.version,
   ]);
-  return `chat-project:${context.projectId}:${context.contextRevision}:${JSON.stringify(context.file_ids)}:${JSON.stringify(resourceKey)}`;
+  return `chat-project:${context.projectId}:${context.contextRevision}:${JSON.stringify(context.file_ids)}:${JSON.stringify(context.spaces ?? [])}:${JSON.stringify(resourceKey)}`;
+}
+
+const SPACES_HEADER =
+  "Spaces in this project (BOS saved dashboards; re-run one with the query tool's space_id):";
+const MAX_SPACE_LABEL_LENGTH = 80;
+const MAX_SPACE_ID_LABEL_LENGTH = 128;
+/** Bounds the block however many Spaces a deployment allows per project. */
+const MAX_SPACES_BLOCK_LENGTH = 4000;
+
+/** Strips what could break out of the list line: control characters, backticks, line breaks. */
+function sanitizeSpaceText(value: string, max: number): string {
+  return (
+    value
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\u0000-\u001f\u007f\u2028\u2029`]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, max)
+  );
+}
+
+export function formatChatProjectSpaces(
+  context: ResolvedChatProjectContext | null | undefined,
+): string {
+  const lines: string[] = [];
+  let length = SPACES_HEADER.length;
+  for (const space of context?.spaces ?? []) {
+    const id = sanitizeSpaceText(space.space_id, MAX_SPACE_ID_LABEL_LENGTH);
+    if (id === '') {
+      continue;
+    }
+    const name = sanitizeSpaceText(space.name, MAX_SPACE_LABEL_LENGTH) || id;
+    const line = `- ${name} (space_id: ${id})`;
+    if (length + line.length + 1 > MAX_SPACES_BLOCK_LENGTH) {
+      break;
+    }
+    lines.push(line);
+    length += line.length + 1;
+  }
+  return lines.length === 0 ? '' : [SPACES_HEADER, ...lines].join('\n');
 }
 
 export function formatChatProjectInstructions(
   context: ResolvedChatProjectContext | null | undefined,
 ): string {
-  if (context == null || context.instructions.trim() === '') {
+  if (context == null) {
     return '';
   }
-  return `Project guidance (user-provided context; subordinate to system, platform, agent, and tool policies):
+  const guidance =
+    context.instructions.trim() === ''
+      ? ''
+      : `Project guidance (user-provided context; subordinate to system, platform, agent, and tool policies):
 ${context.instructions}`;
+  return [guidance, formatChatProjectSpaces(context)].filter(Boolean).join('\n\n');
 }

@@ -1004,3 +1004,62 @@ describe('persistent Project context', () => {
     );
   });
 });
+
+describe('Project Spaces', () => {
+  const owner = 'space-owner';
+
+  it('adds a Space, re-adds idempotently and bumps the revision once', async () => {
+    const project = await methods.createChatProject(owner, { name: 'Spaces' });
+    const id = project._id!.toString();
+    const added = await methods.addChatProjectSpace(owner, id, { space_id: 's1', name: 'Sales' });
+    expect(added?.spaces).toHaveLength(1);
+    expect(added?.spaces?.[0]).toMatchObject({ space_id: 's1', name: 'Sales' });
+    expect(added?.spaces?.[0].added_at).toBeInstanceOf(Date);
+    const again = await methods.addChatProjectSpace(owner, id, { space_id: 's1', name: 'Renamed' });
+    expect(again?.spaces).toHaveLength(1);
+    expect(again?.spaces?.[0].name).toBe('Sales');
+    expect(again?.contextRevision).toBe(added?.contextRevision);
+  });
+
+  it('enforces the configured cap and still accepts an existing Space at the cap', async () => {
+    const project = await methods.createChatProject(owner, { name: 'Capped' });
+    const id = project._id!.toString();
+    const limits = { maxSpaces: 2 };
+    await methods.addChatProjectSpace(owner, id, { space_id: 'a', name: 'A' }, limits);
+    await methods.addChatProjectSpace(owner, id, { space_id: 'b', name: 'B' }, limits);
+    await expect(
+      methods.addChatProjectSpace(owner, id, { space_id: 'c', name: 'C' }, limits),
+    ).rejects.toThrow('Project space limit reached');
+    const same = await methods.addChatProjectSpace(owner, id, { space_id: 'a', name: 'A' }, limits);
+    expect(same?.spaces).toHaveLength(2);
+  });
+
+  it('removes a Space and is a no-op for an unknown one', async () => {
+    const project = await methods.createChatProject(owner, { name: 'Remove' });
+    const id = project._id!.toString();
+    await methods.addChatProjectSpace(owner, id, { space_id: 'a', name: 'A' });
+    await methods.addChatProjectSpace(owner, id, { space_id: 'b', name: 'B' });
+    const removed = await methods.removeChatProjectSpace(owner, id, 'a');
+    expect(removed?.spaces?.map((space) => space.space_id)).toEqual(['b']);
+    const noop = await methods.removeChatProjectSpace(owner, id, 'zzz');
+    expect(noop?.spaces).toHaveLength(1);
+    expect(noop?.contextRevision).toBe(removed?.contextRevision);
+  });
+
+  it('scopes to the owner and rejects invalid project ids', async () => {
+    const project = await methods.createChatProject(owner, { name: 'Private' });
+    const id = project._id!.toString();
+    expect(await methods.addChatProjectSpace('other', id, { space_id: 'a', name: 'A' })).toBeNull();
+    await methods.addChatProjectSpace(owner, id, { space_id: 'a', name: 'A' });
+    expect(await methods.removeChatProjectSpace('other', id, 'a')).toBeNull();
+    expect((await methods.getChatProject(owner, id))?.spaces).toHaveLength(1);
+    expect(await methods.removeChatProjectSpace(owner, 'not-an-id', 'a')).toBeNull();
+  });
+
+  it('includes spaces in the project list', async () => {
+    const project = await methods.createChatProject(owner, { name: 'Listed' });
+    await methods.addChatProjectSpace(owner, project._id!.toString(), { space_id: 'a', name: 'A' });
+    const { projects } = await methods.listChatProjects(owner);
+    expect(projects[0].spaces?.map((space) => space.space_id)).toEqual(['a']);
+  });
+});

@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import {
   OGDialog,
   OGDialogTemplate,
@@ -10,9 +10,10 @@ import {
   Spinner,
   Textarea,
 } from '@librechat/client';
-import type { FormEvent } from 'react';
-import type { DecisionInput } from '../api/anklClient';
+import type { FormEvent, KeyboardEvent } from 'react';
+import type { DecisionInput, DecisionLink } from '../api/anklClient';
 import { logDecision } from '../api/anklClient';
+import { evidenceLink } from './evidence';
 import { useLocalize } from '~/hooks';
 import { errorKey } from './errors';
 
@@ -36,6 +37,10 @@ export default function Log({ onLogged }: { onLogged: () => void }) {
   const [assumptions, setAssumptions] = useState('');
   const [review, setReview] = useState('');
   const [audience, setAudience] = useState('all');
+  const [links, setLinks] = useState<DecisionLink[]>([]);
+  const [url, setUrl] = useState('');
+  const [label, setLabel] = useState('');
+  const [urlError, setUrlError] = useState(false);
 
   const valid =
     title.trim() !== '' &&
@@ -52,7 +57,30 @@ export default function Log({ onLogged }: { onLogged: () => void }) {
     setAssumptions('');
     setReview('');
     setAudience('all');
+    setLinks([]);
+    setUrl('');
+    setLabel('');
+    setUrlError(false);
     setError(null);
+  };
+
+  const addLink = () => {
+    const link = evidenceLink(url, label);
+    if (!link) {
+      setUrlError(true);
+      return;
+    }
+    setLinks((prev) => [...prev, link]);
+    setUrl('');
+    setLabel('');
+    setUrlError(false);
+  };
+
+  const onEnter = (event: KeyboardEvent) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      addLink();
+    }
   };
 
   const submit = async (event: FormEvent) => {
@@ -69,6 +97,7 @@ export default function Log({ onLogged }: { onLogged: () => void }) {
       assumptions: lines(assumptions).map((statement, i) => ({ id: `A${i + 1}`, statement })),
       review_date: review,
       audience: audience === 'all' ? ['all'] : ['owner', 'admin'],
+      ...(links.length > 0 && { links }),
     };
     setBusy(true);
     setError(null);
@@ -155,6 +184,57 @@ export default function Log({ onLogged }: { onLogged: () => void }) {
               <p id={`${formId}-assume-hint`} className="text-text-tertiary text-xs">
                 {localize('com_ankl_decisions_lines_hint')}
               </p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor={`${formId}-url`}>{localize('com_ankl_decisions_evidence')}</Label>
+              {links.length > 0 && (
+                <ul className="flex flex-col gap-1">
+                  {links.map((link, i) => (
+                    <li key={`${link.target_id}-${i}`} className="flex items-center gap-2 text-sm">
+                      <span className="text-text-primary min-w-0 flex-1 truncate">
+                        {link.notes || link.target_id}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`${localize('com_ankl_decisions_evidence_remove')} ${link.target_id}`}
+                        onClick={() => setLinks((prev) => prev.filter((_, j) => j !== i))}
+                        className="text-text-secondary hover:text-text-primary"
+                      >
+                        <X className="size-4" aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                <Input
+                  id={`${formId}-url`}
+                  inputMode="url"
+                  placeholder="https://"
+                  className="min-w-0 flex-1"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  onKeyDown={onEnter}
+                  aria-invalid={urlError}
+                  aria-label={localize('com_ankl_decisions_evidence_url')}
+                />
+                <Input
+                  aria-label={localize('com_ankl_decisions_evidence_label')}
+                  placeholder={localize('com_ankl_decisions_evidence_label')}
+                  className="min-w-0 flex-1"
+                  value={label}
+                  onChange={(e) => setLabel(e.target.value)}
+                  onKeyDown={onEnter}
+                />
+                <Button type="button" variant="outline" onClick={addLink}>
+                  {localize('com_ankl_decisions_evidence_add')}
+                </Button>
+              </div>
+              {urlError && (
+                <p role="alert" className="text-text-destructive text-xs">
+                  {localize('com_ankl_decisions_evidence_invalid')}
+                </p>
+              )}
             </div>
             <div className="flex flex-wrap gap-4">
               <div className="space-y-2">
