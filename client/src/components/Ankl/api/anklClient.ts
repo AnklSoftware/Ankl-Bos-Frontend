@@ -155,6 +155,43 @@ export async function approveAgent(id: string, version: number): Promise<unknown
   );
 }
 
+/** Per-agent outcome of a fan-out (contracts/agent-run.md). */
+export type RunState = 'ran' | 'refused' | 'failed' | 'timed_out';
+
+export interface RunAgent {
+  agent_id: string;
+  agent_version: number | null;
+  state: RunState;
+  trace_id: string | null;
+  data_state: string;
+  error_code: string | null;
+  error?: string | null;
+}
+
+/** A write an agent asked for; the fan-out never executes it. */
+export interface RunProposal {
+  agent_id: string;
+  agent_version: number | null;
+  step_id?: string | null;
+  primitive?: string | null;
+  status: string;
+  executed: boolean;
+}
+
+export interface RunResult {
+  status: 'ran' | 'partial' | 'failed';
+  trace_id: string;
+  agents: RunAgent[];
+  proposals: RunProposal[];
+}
+
+/** `POST /api/ankl/agents/run` → run several approved agents under the caller's token. */
+export async function runAgents(agentIds: string[]): Promise<RunResult> {
+  return postJson<{ agent_ids: string[] }, RunResult>('/api/ankl/agents/run', {
+    agent_ids: agentIds,
+  });
+}
+
 /** `GET /api/ankl/spaces` → the caller's saved Spaces. */
 export async function getSpaces(): Promise<Space[]> {
   const body = await getJson<{ spaces: Space[] }>('/api/ankl/spaces');

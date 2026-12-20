@@ -37,11 +37,6 @@
       "count": 2
     }
   },
-  "client/src/components/Ankl/SpacesView.tsx": {
-    "shadcn/no-arbitrary-values": {
-      "count": 2
-    }
-  },
   "client/src/components/Artifacts/ArtifactCodeEditor.tsx": {
     "shadcn/no-inline-styles": {
       "count": 1

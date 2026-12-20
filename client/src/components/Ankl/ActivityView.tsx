@@ -14,6 +14,7 @@
  * honours the plan's "never present the unbuilt as real / never treat missing as
  * zero" rules.
  */
+import { useSearchParams } from 'react-router-dom';
 import {
   Activity as ActivityIcon,
   Database,
@@ -32,9 +33,10 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { MOCK_ACTIVITY } from './fixtures/activity';
 import type { ActivityRecord, ActivityStep, DataState } from './fixtures/activity';
 import { ANKL_LIVE, getActivity, useAsync } from './api/anklClient';
+import { MOCK_ACTIVITY } from './fixtures/activity';
+import { useLocalize } from '~/hooks';
 
 /** Icon per step_type, falling back to a neutral marker. */
 function stepIcon(stepType: string): LucideIcon {
@@ -169,6 +171,18 @@ function actingAgentLabel(step: ActivityStep): string | null {
   return AGENT_ID_LABELS[id] ?? id;
 }
 
+/** Steps in sequence order with a nesting depth derived from `parent_sequence`. */
+export function nest(steps: ActivityStep[]): { step: ActivityStep; depth: number }[] {
+  const sorted = [...steps].sort((a, b) => a.sequence - b.sequence);
+  const depths = new Map<number, number>();
+  return sorted.map((step) => {
+    const parent = step.parent_sequence;
+    const depth = parent != null ? (depths.get(parent) ?? 0) + 1 : 0;
+    depths.set(step.sequence, depth);
+    return { step, depth };
+  });
+}
+
 /** [ANKL] "Who did this" provenance chip — the specialist that acted on a step. */
 function ActingAgentChip({ step }: { step: ActivityStep }) {
   const label = actingAgentLabel(step);
@@ -182,6 +196,7 @@ function ActingAgentChip({ step }: { step: ActivityStep }) {
     >
       <Bot className="h-3 w-3" aria-hidden="true" />
       {label}
+      {step.agent_version ? ` v${step.agent_version}` : ''}
     </span>
   );
 }
@@ -204,7 +219,7 @@ function StepMeta({ step }: { step: ActivityStep }) {
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       {items.map((item) => (
         <span key={item.label} className="text-text-tertiary text-[11px]">
-          <span className="uppercase tracking-wide opacity-70">{item.label} </span>
+          <span className="tracking-wide uppercase opacity-70">{item.label} </span>
           <span className="font-medium tabular-nums">{item.value}</span>
         </span>
       ))}
@@ -212,18 +227,18 @@ function StepMeta({ step }: { step: ActivityStep }) {
   );
 }
 
-function StepRow({ step }: { step: ActivityStep }) {
+const INDENT = ['', 'ml-6', 'ml-12', 'ml-16'];
+
+function StepRow({ step, depth }: { step: ActivityStep; depth: number }) {
+  const localize = useLocalize();
   const Icon = stepIcon(step.step_type);
   const nested = step.parent_sequence != null;
   const { Icon: OutcomeIcon, className: outcomeClass } = outcomeVisual(step.outcome);
 
   return (
-    <li className={`flex gap-3 ${nested ? 'ml-6 md:ml-9' : ''}`}>
+    <li className={`flex gap-3 ${INDENT[Math.min(depth, 3)]}`} data-depth={depth}>
       {nested && (
-        <CornerDownRight
-          className="text-text-tertiary mt-3 h-4 w-4 shrink-0"
-          aria-hidden="true"
-        />
+        <CornerDownRight className="text-text-tertiary mt-3 h-4 w-4 shrink-0" aria-hidden="true" />
       )}
       <div className="border-border-medium bg-surface-secondary flex w-full flex-col gap-2.5 rounded-xl border p-4">
         <div className="flex items-start justify-between gap-3">
@@ -240,8 +255,10 @@ function StepRow({ step }: { step: ActivityStep }) {
                 <ActingAgentChip step={step} />
               </div>
               <span className="text-text-tertiary text-[11px] tracking-wide uppercase">
-                Step {step.sequence}
-                {nested ? ` · from step ${step.parent_sequence}` : ''}
+                {localize('com_ankl_activity_step', { n: step.sequence })}
+                {nested
+                  ? ` · ${localize('com_ankl_activity_from', { n: step.parent_sequence ?? '' })}`
+                  : ''}
               </span>
             </div>
           </div>
@@ -286,7 +303,9 @@ function ResultBadge({ result }: { result: string }) {
 
 /** Presentational trail for a single ActivityRecord (live or fixture). */
 function ActivityTrail({ record }: { record: ActivityRecord }) {
-  const steps = [...record.steps].sort((a, b) => a.sequence - b.sequence);
+  const localize = useLocalize();
+  const nested = nest(record.steps);
+  const steps = nested;
 
   return (
     <div className="bg-surface-primary text-text-primary flex h-full w-full min-w-0 flex-col overflow-y-auto p-6">
@@ -296,10 +315,9 @@ function ActivityTrail({ record }: { record: ActivityRecord }) {
             <ActivityIcon className="h-6 w-6" aria-hidden="true" />
           </div>
           <div className="flex flex-col gap-1">
-            <h1 className="text-2xl font-semibold">How BOS got this</h1>
+            <h1 className="text-2xl font-semibold">{localize('com_ankl_activity_title')}</h1>
             <p className="text-text-secondary text-sm leading-relaxed">
-              The steps BOS took to answer, in order — every value shown as its state, never a
-              number.
+              {localize('com_ankl_activity_subtitle')}
             </p>
           </div>
         </header>
@@ -307,30 +325,28 @@ function ActivityTrail({ record }: { record: ActivityRecord }) {
         <div className="border-border-medium bg-surface-secondary flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border p-4">
           <ResultBadge result={record.result} />
           <span className="text-text-secondary text-sm">
-            <span className="text-text-tertiary">Took </span>
+            <span className="text-text-tertiary">{localize('com_ankl_activity_took')} </span>
             <span className="font-medium tabular-nums">{formatDuration(record.duration_ms)}</span>
           </span>
           <span className="text-text-secondary text-sm">
-            <span className="text-text-tertiary">Requested </span>
-            <span className="font-medium tabular-nums">
-              {formatTimestamp(record.requested_at)}
-            </span>
+            <span className="text-text-tertiary">{localize('com_ankl_activity_requested')} </span>
+            <span className="font-medium tabular-nums">{formatTimestamp(record.requested_at)}</span>
           </span>
           <span className="text-text-tertiary ml-auto text-[11px] tracking-wide uppercase">
-            {steps.length} step{steps.length === 1 ? '' : 's'}
+            {localize('com_ankl_activity_steps', { count: steps.length })}
           </span>
         </div>
 
         <ol className="flex flex-col gap-3">
-          {steps.map((step) => (
-            <StepRow key={step.sequence} step={step} />
+          {nested.map(({ step, depth }) => (
+            <StepRow key={step.sequence} step={step} depth={depth} />
           ))}
         </ol>
 
         <footer className="border-border-medium text-text-tertiary flex flex-col gap-1 border-t pt-4 text-xs">
-          <span>Derived from the audit trail — the trail and the audit log always agree.</span>
-          <span>You see only your own activity.</span>
-          <span className="mt-1 opacity-70">ANKL_BOS · preview · sample data</span>
+          <span>{localize('com_ankl_activity_derived')}</span>
+          <span>{localize('com_ankl_activity_own')}</span>
+          <span className="mt-1 opacity-70">{localize('com_ankl_activity_sample')}</span>
         </footer>
       </div>
     </div>
@@ -352,10 +368,11 @@ function ActivityStatus({ spinning, children }: { spinning?: boolean; children: 
 
 /** Live loader: fetches the record for `traceId`, falls back to fixture on error. */
 function ActivityViewLive({ traceId }: { traceId: string }) {
+  const localize = useLocalize();
   const { data, loading, error } = useAsync(() => getActivity(traceId), [traceId]);
 
   if (loading) {
-    return <ActivityStatus spinning>Loading activity…</ActivityStatus>;
+    return <ActivityStatus spinning>{localize('com_ankl_activity_loading')}</ActivityStatus>;
   }
   if (error || !data) {
     // Fall back to the fixture so the surface still renders something readable.
@@ -373,7 +390,9 @@ function ActivityViewLive({ traceId }: { traceId: string }) {
  * traceId. That wiring (answer → trace_id) is not available yet, so with no
  * traceId this surface falls back to the fixture — the default render is unchanged.
  */
-export default function ActivityView({ traceId }: { traceId?: string } = {}) {
+export default function ActivityView({ traceId: given }: { traceId?: string } = {}) {
+  const [params] = useSearchParams();
+  const traceId = given ?? params.get('trace') ?? undefined;
   if (ANKL_LIVE && traceId) {
     return <ActivityViewLive traceId={traceId} />;
   }
