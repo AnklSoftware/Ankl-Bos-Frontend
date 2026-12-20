@@ -14,6 +14,8 @@ const CODES: Record<string, TranslationKeys> = {
   agent_authority_exceeded: 'com_ankl_agents_restricted',
   field_access_denied: 'com_ankl_agents_restricted',
   agent_not_found: 'com_ankl_agents_not_found',
+  fanout_too_large: 'com_ankl_agents_run_too_many',
+  invalid_request: 'com_ankl_agents_invalid',
 };
 
 /** Maps a BFF failure to a localized message key (401/403/409 first, then stable codes). */

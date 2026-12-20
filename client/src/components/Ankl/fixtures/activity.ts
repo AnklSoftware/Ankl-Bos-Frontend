@@ -64,6 +64,7 @@ export interface ActivityStep {
    * Presentational only — never a number, never a source of authorization.
    */
   agent_id?: string | null;
+  agent_version?: string | null;
   acting_agent?: {
     id?: string | null;
     name?: string | null;

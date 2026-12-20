@@ -6,11 +6,12 @@
 import { useState } from 'react';
 import { Button } from '@librechat/client';
 import { Plus, Workflow } from 'lucide-react';
-import type { AnklAgent } from '../api/anklClient';
-import { useAsync, getBuilderAgents, approveAgent } from '../api/anklClient';
+import type { AnklAgent, RunResult } from '../api/anklClient';
+import { useAsync, getBuilderAgents, approveAgent, runAgents } from '../api/anklClient';
 import { Loading, Failure, Empty } from '../Decisions/Status';
 import { useLocalize } from '~/hooks';
 import { errorKey } from './errors';
+import Results from './Results';
 import Form from './Form';
 
 const STATUS_KEYS = {
@@ -30,6 +31,23 @@ export default function View() {
   const [failed, setFailed] = useState<string | null>(null);
   const { data, loading, error } = useAsync(getBuilderAgents, [version]);
   const refresh = () => setVersion((v) => v + 1);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [running, setRunning] = useState(false);
+  const [result, setResult] = useState<RunResult | null>(null);
+
+  const toggle = (id: string) =>
+    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+
+  const run = async () => {
+    setFailed(null);
+    setRunning(true);
+    try {
+      setResult(await runAgents(picked));
+    } catch (err) {
+      setFailed(localize(errorKey(err, 'com_ankl_agents_run_failed')));
+    }
+    setRunning(false);
+  };
 
   const approve = async (id: string, shown: number) => {
     setFailed(null);
@@ -65,7 +83,15 @@ export default function View() {
               className="border-border-medium bg-surface-secondary flex flex-col gap-2 rounded-xl border p-4"
             >
               <div className="flex items-start justify-between gap-3">
-                <h3 className="text-text-primary text-sm font-semibold">{a.name}</h3>
+                {a.status === 'approved' && (
+                  <input
+                    type="checkbox"
+                    checked={picked.includes(a.id)}
+                    onChange={() => toggle(a.id)}
+                    aria-label={localize('com_ankl_agents_run_select', { name: a.name })}
+                  />
+                )}
+                <h3 className="text-text-primary flex-1 text-sm font-semibold">{a.name}</h3>
                 <span className="text-text-tertiary border-border-medium shrink-0 rounded-full border px-2 py-0.5 text-xs">
                   {localize(statusKey(a.status))} ·{' '}
                   {localize('com_ankl_agents_version', { version: a.version })}
@@ -127,6 +153,16 @@ export default function View() {
             {localize('com_ankl_agents_new')}
           </Button>
         </header>
+        {picked.length > 0 && (
+          <div className="flex justify-end">
+            <Button type="button" variant="submit" disabled={running} onClick={run}>
+              {running
+                ? localize('com_ankl_agents_run_running')
+                : localize('com_ankl_agents_run_together', { count: picked.length })}
+            </Button>
+          </div>
+        )}
+        {result && <Results result={result} />}
         {editing && (
           <Form
             key={editing === 'new' ? 'new' : editing.id}
