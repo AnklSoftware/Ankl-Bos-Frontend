@@ -1,0 +1,20 @@
+# [ANKL] Full local test: BOS's compose, with the shell built from this checkout in live mode
+# and per-user BOS login turned on. BOS's own files are used as-is; this only overrides.
+#
+#   docker compose -f ../ankl_bos/shell/docker-compose.yml \
+#     -f docs/ankl/local/compose.override.yml up --build
+#
+# Run from the root of this repo. See docs/ankl/local/README.md.
+services:
+  librechat:
+    image: ankl-bos-shell:local
+    build:
+      # Paths resolve from BOS's shell/ folder (the first compose file).
+      context: ../../Ankl-Bos-Frontend
+      args:
+        VITE_ANKL_LIVE: '1'
+    environment:
+      ANKL_SERVICE_KEY: ${ANKL_SERVICE_KEY:?set ANKL_SERVICE_KEY in ankl_bos/shell/.env}
+  ankl-mcp:
+    environment:
+      ANKL_SERVICE_KEY: ${ANKL_SERVICE_KEY:?set ANKL_SERVICE_KEY in ankl_bos/shell/.env}
