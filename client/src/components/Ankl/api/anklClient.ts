@@ -183,6 +183,19 @@ export async function ingest(input: {
   return postJson<typeof input, IngestResult>('/api/ankl/ingest', input);
 }
 
+/**
+ * `POST /api/ankl/browser-ingest` → fetch a public/synthetic URL server-side and
+ * ingest it like `/ingest` (admin/analyst only; others get 403 `forbidden`). Same
+ * assessment shape as `ingest`; counts are the server's and rendered as-is.
+ */
+export async function browserIngest(input: {
+  url: string;
+  name: string;
+  format: 'csv' | 'json';
+}): Promise<IngestResult> {
+  return postJson<typeof input, IngestResult>('/api/ankl/browser-ingest', input);
+}
+
 /* ── [ANKL] Connections / business-logic library (non-authoritative) ─────────── */
 
 /**
@@ -223,6 +236,94 @@ export async function getLibrary(q = ''): Promise<LibraryEntry[]> {
  */
 export async function saveLibrary(entry: LibraryEntry): Promise<LibraryEntry> {
   return postJson<LibraryEntry, LibraryEntry>('/api/ankl/library', entry);
+}
+
+/* ── [ANKL] Decision log + memory ───────────────────────────────────────────── */
+
+/** One logged decision (`GET /api/ankl/decisions`). Fields mirror contracts/decision-object.md. */
+export interface AnklDecision {
+  id: string;
+  version: number;
+  title: string;
+  what: string;
+  why: string;
+  alternatives: string[];
+  status: string;
+  decided_by: string;
+  decided_on: string;
+  review_date: string;
+  audience: string[];
+  created_at: string;
+}
+
+/** An assumption the decision relies on; the server only requires `id` + `statement` here. */
+export interface DecisionAssumption {
+  id: string;
+  statement: string;
+}
+
+/** Body of `POST /api/ankl/decisions`; every field is required by the server. */
+export interface DecisionInput {
+  title: string;
+  what: string;
+  why: string;
+  alternatives: string[];
+  evidence_snapshot: { frozen_at: string };
+  assumptions: DecisionAssumption[];
+  review_date: string;
+  audience: string[];
+}
+
+/** `GET /api/ankl/decisions` → decisions the caller's role may read, newest first. */
+export async function getDecisions(): Promise<AnklDecision[]> {
+  const body = await getJson<{ decisions: AnklDecision[] }>('/api/ankl/decisions');
+  return body.decisions;
+}
+
+/** `POST /api/ankl/decisions` → log a decision (owner only; 403 `forbidden` otherwise). */
+export async function logDecision(input: DecisionInput): Promise<AnklDecision> {
+  return postJson<DecisionInput, AnklDecision>('/api/ankl/decisions', input);
+}
+
+/** The memory kinds the server accepts (`ALLOWED_KINDS`). */
+export const MEMORY_KINDS = ['work_identity', 'note', 'fact', 'file'] as const;
+export type MemoryKind = (typeof MEMORY_KINDS)[number];
+
+/** One of the caller's own memory items. */
+export interface AnklMemory {
+  id: string;
+  kind: string;
+  content: string;
+  source: string;
+  title?: string | null;
+  created_at: string;
+}
+
+export interface MemoryInput {
+  kind: MemoryKind;
+  content: string;
+  source: string;
+}
+
+/** `GET /api/ankl/memory` → the caller's own memory items (server-scoped). */
+export async function getMemory(): Promise<AnklMemory[]> {
+  const body = await getJson<{ memory: AnklMemory[] }>('/api/ankl/memory');
+  return body.memory;
+}
+
+/** `POST /api/ankl/memory` → save a memory item for the caller. */
+export async function addMemory(input: MemoryInput): Promise<AnklMemory> {
+  return postJson<MemoryInput, AnklMemory>('/api/ankl/memory', input);
+}
+
+/** `DELETE /api/ankl/memory/{id}` → 204; 404 `not_found` when absent or not the caller's. */
+export async function deleteMemory(id: string): Promise<void> {
+  const path = `/api/ankl/memory/${encodeURIComponent(id)}`;
+  try {
+    await request.delete(path);
+  } catch (err) {
+    throw toAnklError(path, err);
+  }
 }
 
 /** Async state for a single load. */

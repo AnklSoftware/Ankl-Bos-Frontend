@@ -100,6 +100,11 @@ const loadLibraryView = () =>
   importWithRecovery(() => import('~/components/Ankl/LibraryView')).then((m) => ({
     Component: m.default,
   }));
+/** [ANKL] Decision log + memory panel, behind the Clipboard rail item. */
+const loadDecisionsView = () =>
+  importWithRecovery(() => import('~/components/Ankl/Decisions/View')).then((m) => ({
+    Component: m.default,
+  }));
 /** [ANKL overlay] Dev-only unauthenticated gallery of the MVP surfaces. */
 const loadDevSurfaces = () =>
   importWithRecovery(() => import('~/components/Ankl/DevSurfacesGallery')).then((m) => ({
@@ -111,6 +116,7 @@ const ANKL_SURFACE_LOADERS: Record<string, typeof loadComingSoon> = {
   spaces: loadSpacesView,
   activity: loadActivityView,
   ideas: loadIdeasView,
+  decisions: loadDecisionsView,
   library: loadLibraryView, // [ANKL] Connections/business-logic library (live surface)
 };
 
