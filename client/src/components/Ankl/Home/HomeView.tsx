@@ -17,8 +17,8 @@
  * renders without a backend.
  */
 import { useMemo, useState } from 'react';
-import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { disabledFillClasses } from '@librechat/client';
 import {
   MessagesSquare,
   Sparkles,
@@ -36,8 +36,18 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { useAuthContext } from '~/hooks';
-import { useConversationsInfiniteQuery } from '~/data-provider';
+import type { ReactNode } from 'react';
+import type { RoutineCadence, RoutineDraft } from './routines';
+import type { SuggestedQuestion } from '../fixtures/ideas';
+import type { AnklAgent } from '../api/anklClient';
+import type { Space } from '../fixtures/spaces';
+import {
+  cadenceLabel,
+  composeRunNowPrompt,
+  composeSaveInstruction,
+  loadRoutines,
+  saveRoutines,
+} from './routines';
 import {
   ANKL_LIVE,
   getAgents,
@@ -46,22 +56,14 @@ import {
   renderSpace,
   useAsync,
 } from '../api/anklClient';
-import type { AnklAgent } from '../api/anklClient';
-import type { Space } from '../fixtures/spaces';
-import type { SuggestedQuestion } from '../fixtures/ideas';
+import { useConversationsInfiniteQuery } from '~/data-provider';
+import { useAuthContext, useLocalize } from '~/hooks';
 import { MOCK_AGENTS } from '../fixtures/agents';
 import { MOCK_SPACES } from '../fixtures/spaces';
-import { MOCK_IDEAS } from '../fixtures/ideas';
-import { HOME_SHORTCUTS } from './shortcuts';
 import { useHomeLaunch } from './useHomeLaunch';
-import {
-  cadenceLabel,
-  composeRunNowPrompt,
-  composeSaveInstruction,
-  loadRoutines,
-  saveRoutines,
-} from './routines';
-import type { RoutineCadence, RoutineDraft } from './routines';
+import { MOCK_IDEAS } from '../fixtures/ideas';
+import KpiSection, { isKpi } from './KpiTiles';
+import { HOME_SHORTCUTS } from './shortcuts';
 
 /* ── shared chrome ─────────────────────────────────────────────────────────── */
 
@@ -95,6 +97,7 @@ function Section({
 
 /** Muted, non-interactive "coming soon" add-tile. */
 function ComingSoonTile({ label }: { label: string }) {
+  const localize = useLocalize();
   return (
     <div
       className="border-border-medium text-text-tertiary flex min-h-[7rem] flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed p-4 text-center text-xs"
@@ -102,7 +105,7 @@ function ComingSoonTile({ label }: { label: string }) {
     >
       <Plus className="h-4 w-4" aria-hidden="true" />
       <span>{label}</span>
-      <span className="opacity-70">coming soon</span>
+      <span className="opacity-70">{localize('com_ankl_home_soon')}</span>
     </div>
   );
 }
@@ -144,6 +147,7 @@ interface RecentConvo {
 }
 
 function JumpIn({ recent }: { recent: RecentConvo[] }) {
+  const localize = useLocalize();
   const navigate = useNavigate();
   return (
     <Section icon={Sparkles} title="Jump in">
@@ -154,16 +158,16 @@ function JumpIn({ recent }: { recent: RecentConvo[] }) {
           className="bg-brand-purple/10 border-brand-purple/40 text-brand-purple hover:bg-brand-purple/15 flex flex-col items-start gap-2 rounded-xl border p-4 text-left transition-colors"
         >
           <MessagesSquare className="h-5 w-5" aria-hidden="true" />
-          <span className="text-sm font-semibold">Ask BOS</span>
-          <span className="text-text-secondary text-xs">Start a new chat with your team.</span>
+          <span className="text-sm font-semibold">{localize('com_ankl_home_ask')}</span>
+          <span className="text-text-secondary text-xs">{localize('com_ankl_home_ask_sub')}</span>
         </button>
         <div className="flex flex-col gap-2">
           <span className="text-text-tertiary text-xs font-medium tracking-wide uppercase">
-            Recent conversations
+            {localize('com_ankl_home_recent')}
           </span>
           {recent.length === 0 ? (
             <div className="border-border-medium text-text-tertiary rounded-xl border border-dashed p-4 text-xs">
-              No conversations yet — ask BOS something to get started.
+              {localize('com_ankl_home_recent_empty')}
             </div>
           ) : (
             <ul className="flex flex-col gap-1.5">
@@ -235,6 +239,7 @@ function AgentsSection({ agents }: { agents: AnklAgent[] }) {
 
 /** One widget tile: a saved Space rendered server-side (live) or a labelled card. */
 function WidgetTile({ space }: { space: Space }) {
+  const localize = useLocalize();
   const navigate = useNavigate();
   const widget = space.widgets[0];
   const chartType = widget?.chart_type ?? 'bar';
@@ -252,16 +257,21 @@ function WidgetTile({ space }: { space: Space }) {
     >
       <div className="flex items-center justify-between gap-2">
         <span className="text-text-primary truncate text-sm font-semibold">{space.name}</span>
-        <LayoutGrid className="text-text-tertiary group-hover:text-brand-purple h-4 w-4 shrink-0" aria-hidden="true" />
+        <LayoutGrid
+          className="text-text-tertiary group-hover:text-brand-purple h-4 w-4 shrink-0"
+          aria-hidden="true"
+        />
       </div>
       {ANKL_LIVE && loading && (
         <div className="text-text-tertiary flex h-32 items-center justify-center gap-2 text-xs">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Re-running as you…
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{' '}
+          {localize('com_ankl_home_rerun')}
         </div>
       )}
       {ANKL_LIVE && !loading && error && (
         <div className="text-text-tertiary flex h-32 items-center justify-center gap-2 text-xs">
-          <AlertTriangle className="h-4 w-4" aria-hidden="true" /> Couldn’t render.
+          <AlertTriangle className="h-4 w-4" aria-hidden="true" />{' '}
+          {localize('com_ankl_home_render_error')}
         </div>
       )}
       {ANKL_LIVE && !loading && !error && data && (
@@ -274,17 +284,17 @@ function WidgetTile({ space }: { space: Space }) {
       )}
       {!ANKL_LIVE && (
         <div className="border-border-light text-text-tertiary flex h-32 items-center justify-center rounded-lg border border-dashed text-xs">
-          Opens in Spaces · sample
+          {localize('com_ankl_home_sample')}
         </div>
       )}
-      <span className="text-text-tertiary text-[11px]">Re-runs as you — numbers from the server.</span>
+      <span className="text-text-tertiary text-2xs">{localize('com_ankl_home_rerun_note')}</span>
     </button>
   );
 }
 
 function WidgetsSection({ spaces }: { spaces: Space[] }) {
   // Chart-type Spaces make the best dashboard tiles; cap to a tidy grid.
-  const tiles = spaces.filter((s) => s.widgets[0]?.type === 'query_chart').slice(0, 5);
+  const tiles = spaces.filter((s) => s.widgets[0]?.type === 'query_chart' && !isKpi(s)).slice(0, 5);
   return (
     <Section icon={LayoutGrid} title="Widgets">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -330,6 +340,7 @@ function ShortcutsSection() {
 /* ── 6. Recent & Ideas ─────────────────────────────────────────────────────── */
 
 function IdeasSection({ ideas }: { ideas: SuggestedQuestion[] }) {
+  const localize = useLocalize();
   const launch = useHomeLaunch();
   const navigate = useNavigate();
   const items = ideas.slice(0, 4);
@@ -343,7 +354,7 @@ function IdeasSection({ ideas }: { ideas: SuggestedQuestion[] }) {
           onClick={() => navigate('/ideas')}
           className="text-text-tertiary hover:text-brand-purple text-xs"
         >
-          See all
+          {localize('com_ankl_home_see_all')}
         </button>
       }
     >
@@ -368,6 +379,7 @@ function IdeasSection({ ideas }: { ideas: SuggestedQuestion[] }) {
 }
 
 function RecentSection() {
+  const localize = useLocalize();
   const navigate = useNavigate();
   // The read-only BFF exposes a single-trace activity record, not a recent-answers
   // list, so the Home links into the Activity surface rather than fabricate a feed.
@@ -380,9 +392,7 @@ function RecentSection() {
         onClick={() => navigate('/activity')}
         className="group border-border-medium bg-surface-secondary hover:border-brand-purple/50 flex w-full items-center justify-between gap-3 rounded-xl border p-4 text-left transition-colors"
       >
-        <span className="text-text-secondary text-sm">
-          See what BOS did — every answer with its work shown.
-        </span>
+        <span className="text-text-secondary text-sm">{localize('com_ankl_home_activity')}</span>
         <ArrowUpRight
           className="text-text-tertiary group-hover:text-brand-purple h-4 w-4 shrink-0"
           aria-hidden="true"
@@ -402,6 +412,7 @@ const CADENCES: { key: RoutineCadence; label: string }[] = [
 ];
 
 function RoutinesSection({ agents }: { agents: AnklAgent[] }) {
+  const localize = useLocalize();
   const launch = useHomeLaunch();
   const [routines, setRoutines] = useState<RoutineDraft[]>(() => loadRoutines());
   const [title, setTitle] = useState('');
@@ -462,7 +473,7 @@ function RoutinesSection({ agents }: { agents: AnklAgent[] }) {
               className="border-border-medium bg-surface-primary text-text-primary rounded-lg border px-3 py-2 text-sm"
               aria-label="Acting specialist"
             >
-              <option value="">Any specialist</option>
+              <option value="">{localize('com_ankl_home_any_agent')}</option>
               {agents.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
@@ -494,17 +505,15 @@ function RoutinesSection({ agents }: { agents: AnklAgent[] }) {
               type="button"
               onClick={addRoutine}
               disabled={!prompt.trim()}
-              className="bg-brand-purple ml-auto flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-white transition-opacity disabled:opacity-40"
+              className={`bg-brand-purple ml-auto flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-white transition-opacity ${disabledFillClasses}`}
             >
-              <Plus className="h-4 w-4" aria-hidden="true" /> Save routine
+              <Plus className="h-4 w-4" aria-hidden="true" />{' '}
+              {localize('com_ankl_home_save_routine')}
             </button>
           </div>
           <div className="text-text-tertiary flex items-start gap-2 text-xs">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>
-              Saving authors a scheduled Space via BOS (save_space). Automatic runs arrive
-              when scheduling is enabled — until then, use <strong>Run now</strong>.
-            </span>
+            <span>{localize('com_ankl_home_routine_note')}</span>
           </div>
         </div>
 
@@ -518,15 +527,20 @@ function RoutinesSection({ agents }: { agents: AnklAgent[] }) {
               >
                 <div className="flex min-w-0 flex-col">
                   <span className="text-text-primary truncate text-sm font-medium">{r.title}</span>
-                  <span className="text-text-tertiary truncate text-xs">{cadenceLabel(r.cadence)}</span>
+                  <span className="text-text-tertiary truncate text-xs">
+                    {cadenceLabel(r.cadence)}
+                  </span>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => launch({ prompt: composeRunNowPrompt(r), agentId: r.agentId, submit: true })}
+                    onClick={() =>
+                      launch({ prompt: composeRunNowPrompt(r), agentId: r.agentId, submit: true })
+                    }
                     className="border-brand-purple/40 text-brand-purple hover:bg-brand-purple/10 flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors"
                   >
-                    <Play className="h-3.5 w-3.5" aria-hidden="true" /> Run now
+                    <Play className="h-3.5 w-3.5" aria-hidden="true" />{' '}
+                    {localize('com_ankl_home_run_now')}
                   </button>
                   <button
                     type="button"
@@ -549,6 +563,7 @@ function RoutinesSection({ agents }: { agents: AnklAgent[] }) {
 /* ── page ──────────────────────────────────────────────────────────────────── */
 
 export default function HomeView() {
+  const localize = useLocalize();
   const { user } = useAuthContext();
   const name = (user?.name ?? user?.username ?? '').split(' ')[0] ?? '';
   const role = user?.role ?? '';
@@ -557,7 +572,8 @@ export default function HomeView() {
   const agentsState = useAsync(() => (ANKL_LIVE ? getAgents() : Promise.resolve(MOCK_AGENTS)), []);
   const spacesState = useAsync(() => (ANKL_LIVE ? getSpaces() : Promise.resolve(MOCK_SPACES)), []);
   const ideasState = useAsync(
-    () => (ANKL_LIVE ? getIdeas() : Promise.resolve(MOCK_IDEAS.roles[role] ?? MOCK_IDEAS.roles.admin)),
+    () =>
+      ANKL_LIVE ? getIdeas() : Promise.resolve(MOCK_IDEAS.roles[role] ?? MOCK_IDEAS.roles.admin),
     [role],
   );
 
@@ -566,10 +582,7 @@ export default function HomeView() {
   const ideas = ideasState.data ?? [];
 
   // Recent conversations from the existing chat data (most-recent first, top 4).
-  const convoQuery = useConversationsInfiniteQuery(
-    { isArchived: false },
-    { enabled: !!user },
-  );
+  const convoQuery = useConversationsInfiniteQuery({ isArchived: false }, { enabled: !!user });
   const recent: RecentConvo[] = useMemo(() => {
     const first = convoQuery.data?.pages?.[0]?.conversations ?? [];
     return first
@@ -584,6 +597,7 @@ export default function HomeView() {
         <HomeHeader name={name} role={role} />
         <JumpIn recent={recent} />
         {agents.length > 0 && <AgentsSection agents={agents} />}
+        <KpiSection spaces={spaces} />
         {spaces.length > 0 && <WidgetsSection spaces={spaces} />}
         <ShortcutsSection />
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
@@ -592,7 +606,7 @@ export default function HomeView() {
         </div>
         <RoutinesSection agents={agents} />
         <p className="text-text-tertiary pt-2 text-xs">
-          ANKL · your business-life home {ANKL_LIVE ? '· live' : '· preview'}
+          {localize(ANKL_LIVE ? 'com_ankl_home_footer_live' : 'com_ankl_home_footer_preview')}
         </p>
       </div>
     </div>
