@@ -679,6 +679,7 @@
   "com_ankl_import_err_unavailable": "URL import is unavailable right now. Try again later.",
   "com_ankl_import_format": "Format",
   "com_ankl_import_hint": "Public data URLs only. The server fetches the page and reads it as CSV or JSON.",
+  "com_ankl_import_note": "Tell me about the {{0}} dataset.",
   "com_ankl_import_name": "Dataset name",
   "com_ankl_import_open": "Import from URL",
   "com_ankl_import_submit": "Import",

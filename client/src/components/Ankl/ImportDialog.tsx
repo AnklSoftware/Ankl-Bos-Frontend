@@ -42,7 +42,7 @@ export default function ImportDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onImported: () => void;
+  onImported: (result: IngestResult) => void;
 }) {
   const localize = useLocalize();
   const [url, setUrl] = useState('');
@@ -64,8 +64,9 @@ export default function ImportDialog({
     setError(null);
     setResult(null);
     try {
-      setResult(await browserIngest({ url: url.trim(), name: name.trim(), format }));
-      onImported();
+      const ingested = await browserIngest({ url: url.trim(), name: name.trim(), format });
+      setResult(ingested);
+      onImported(ingested);
     } catch (err) {
       const code = err instanceof AnklError ? err.code : '';
       const status = err instanceof AnklError ? err.status : 0;
