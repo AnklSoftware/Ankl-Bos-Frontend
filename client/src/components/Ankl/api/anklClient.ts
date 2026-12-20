@@ -67,6 +67,15 @@ export async function postJson<TBody, TResp>(path: string, body: TBody): Promise
   }
 }
 
+/** PUT through the authenticated client; throws `AnklError` with the server's code on a non-2xx. */
+export async function putJson<TBody, TResp>(path: string, body: TBody): Promise<TResp> {
+  try {
+    return (await request.put(path, body)) as TResp;
+  } catch (err) {
+    throw toAnklError(path, err);
+  }
+}
+
 /** Shape returned by the server-side chart render for a Space. */
 export interface RenderedSpace {
   html: string;
@@ -91,13 +100,59 @@ export interface AnklAgent {
     metrics?: string[];
     references?: string[];
   };
-  body?: string;
+  body?: string | null;
+  /** Builder fields (`?include=drafts`, tenant agents only). */
+  body_withheld?: boolean;
+  source?: 'brief' | 'tenant';
+  status?: string;
+  purpose?: string;
+  owner_id?: string;
+  approved_version?: number | null;
+  latest_version?: number | null;
+  latest_status?: string | null;
 }
 
 /** `GET /api/ankl/agents` → the approved specialist roster for the caller. */
 export async function getAgents(): Promise<AnklAgent[]> {
   const body = await getJson<{ agents: AnklAgent[] }>('/api/ankl/agents');
   return body.agents;
+}
+
+/* ── [ANKL] Agent Builder (contracts/agent-definition.md) ─────────────────── */
+
+/** Body of `POST /api/ankl/agents` / `PUT /api/ankl/agents/{id}`; only `name` is required on create. */
+export interface AgentInput {
+  name: string;
+  purpose?: string;
+  instructions?: string;
+  tools?: string[];
+}
+
+/** `GET /api/ankl/agents?include=drafts` → every agent the caller may see (others' bodies withheld). */
+export async function getBuilderAgents(): Promise<AnklAgent[]> {
+  const body = await getJson<{ agents: AnklAgent[] }>('/api/ankl/agents?include=drafts');
+  return body.agents.filter((a) => a.source === 'tenant');
+}
+
+/** `POST /api/ankl/agents` → save a new draft (v1). */
+export async function createAgent(input: AgentInput): Promise<unknown> {
+  return postJson<AgentInput, unknown>('/api/ankl/agents', input);
+}
+
+/** `PUT /api/ankl/agents/{id}` → write a new draft version (owner only). */
+export async function editAgent(id: string, input: AgentInput): Promise<unknown> {
+  return putJson<AgentInput, unknown>(`/api/ankl/agents/${encodeURIComponent(id)}`, input);
+}
+
+/**
+ * `POST /api/ankl/agents/{id}/approve` → approve the draft the human reviewed. Call ONLY
+ * from a user click; `version` is the version shown (a newer draft → `not_latest_version`).
+ */
+export async function approveAgent(id: string, version: number): Promise<unknown> {
+  return postJson<{ version: number }, unknown>(
+    `/api/ankl/agents/${encodeURIComponent(id)}/approve`,
+    { version },
+  );
 }
 
 /** `GET /api/ankl/spaces` → the caller's saved Spaces. */

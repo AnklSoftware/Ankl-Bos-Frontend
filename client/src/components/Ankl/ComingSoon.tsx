@@ -129,11 +129,10 @@ export const ANKL_FEATURES: AnklFeature[] = [
     label: 'Build an agent',
     title: 'com_ankl_nav_build_agent',
     phase: 'Phase 2+',
-    description: 'Compose an agent on a visual whiteboard canvas.',
+    description: 'Draft, edit and approve your own agents.',
     icon: Workflow,
-    // [ANKL] Hidden from the rail (the "node-graph/agents" surface the founder
-    // pruned); route kept.
-    showInNav: false,
+    // [ANKL] Live Agent Builder page (Agents/View) behind this route.
+    showInNav: true,
   },
 ];
 

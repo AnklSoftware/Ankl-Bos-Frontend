@@ -105,6 +105,11 @@ const loadDecisionsView = () =>
   importWithRecovery(() => import('~/components/Ankl/Decisions/View')).then((m) => ({
     Component: m.default,
   }));
+/** [ANKL] Agent Builder: list, draft/edit, and human-click approve. */
+const loadAgentsView = () =>
+  importWithRecovery(() => import('~/components/Ankl/Agents/View')).then((m) => ({
+    Component: m.default,
+  }));
 /** [ANKL overlay] Dev-only unauthenticated gallery of the MVP surfaces. */
 const loadDevSurfaces = () =>
   importWithRecovery(() => import('~/components/Ankl/DevSurfacesGallery')).then((m) => ({
@@ -117,6 +122,7 @@ const ANKL_SURFACE_LOADERS: Record<string, typeof loadComingSoon> = {
   activity: loadActivityView,
   ideas: loadIdeasView,
   decisions: loadDecisionsView,
+  'build-agent': loadAgentsView,
   library: loadLibraryView, // [ANKL] Connections/business-logic library (live surface)
 };
 
