@@ -13,7 +13,6 @@ import MCPConfigDialog from '~/components/MCP/MCPConfigDialog';
 import useToolFavorites from '~/hooks/Input/useToolFavorites';
 import useChipPacking from '~/hooks/Input/useChipPacking';
 import { useBadgeRowContext } from '~/Providers';
-import { ANKL_SHOW_COMPOSER_PALETTE } from '~/components/Ankl/singleAgent';
 import TokenUsage from '../TokenUsage';
 import { useLocalize } from '~/hooks';
 import Thinking from './Thinking';
@@ -202,9 +201,6 @@ interface BarProps {
   showSpeech: boolean;
   speechDisabled: boolean;
   hasAddedConversation: boolean;
-  /** [ANKL] The dataset-ingest paperclip, rendered next to the `+` in the exact
-   *  spot LibreChat's native attach used to occupy. ONE attach control, here. */
-  anklAttachSlot?: React.ReactNode;
   /** Code approval and review controls supplied by the composer shell. */
   approvalSlot?: React.ReactNode;
   /** Send, stop or the during-run split button, decided by the caller. */
@@ -238,7 +234,6 @@ function Bar({
   showSpeech,
   speechDisabled,
   hasAddedConversation,
-  anklAttachSlot,
   approvalSlot,
   actionSlot,
   dictation,
@@ -405,43 +400,29 @@ function Bar({
       </div>
       <div ref={rowRef} className={rowClass}>
         {/* Never unmounted, so its glyph can turn into the close mark rather
-            than one icon being swapped for another.
-
-            [ANKL] The `+` palette (tools / skills / MCP-server management) is
-            gated off in the single-agent shell: the one enforced BOS agent owns
-            its tools, so there is nothing here for the user to toggle. The span
-            stays mounted (it is the `plusRef` the chip-row layout measures; with
-            no palette it simply measures width 0) so the measuring math and the
-            dataset paperclip beside it are undisturbed. Flip
-            `ANKL_SHOW_COMPOSER_PALETTE` to restore LibreChat's palette. */}
+            than one icon being swapped for another. */}
         <span ref={plusRef} className="shrink-0">
-          {ANKL_SHOW_COMPOSER_PALETTE && (
-            <Palette
-              index={index}
-              entries={entries}
-              disabled={disabled}
-              dictating={dictating}
-              onOpened={onPaletteOpen}
-              onCancel={dictation.cancel}
-              agentId={agentId}
-              endpoint={endpoint}
-              endpointType={endpointType}
-              endpointFileConfig={endpointFileConfig}
-              useResponsesApi={useResponsesApi}
-              conversationId={conversationId}
-              conversation={conversation}
-              files={files}
-              setFiles={setFiles}
-              setFilesLoading={setFilesLoading}
-              canAttach={canAttach}
-              anchorRef={anchorRef}
-            />
-          )}
+          <Palette
+            index={index}
+            entries={entries}
+            disabled={disabled}
+            dictating={dictating}
+            onOpened={onPaletteOpen}
+            onCancel={dictation.cancel}
+            agentId={agentId}
+            endpoint={endpoint}
+            endpointType={endpointType}
+            endpointFileConfig={endpointFileConfig}
+            useResponsesApi={useResponsesApi}
+            conversationId={conversationId}
+            conversation={conversation}
+            files={files}
+            setFiles={setFiles}
+            setFilesLoading={setFilesLoading}
+            canAttach={canAttach}
+            anchorRef={anchorRef}
+          />
         </span>
-        {/* [ANKL] The dataset-ingest paperclip sits here, immediately beside the
-            `+`, in the exact start-of-row spot LibreChat's native attach menu
-            used to occupy. It is the ONE attach control in the composer. */}
-        {anklAttachSlot != null && <span className="shrink-0">{anklAttachSlot}</span>}
         {/* A box rather than `contents` so it has something to move: the split
             only puts chips here when they all fit on this line, so wrapping as
             one unit and wrapping as siblings come to the same layout. */}
