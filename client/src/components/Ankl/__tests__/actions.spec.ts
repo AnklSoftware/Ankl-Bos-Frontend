@@ -1,5 +1,5 @@
 import { request } from 'librechat-data-provider';
-import { runCardAction, unescape, INTENTS } from '../actions';
+import { cardToast, runCardAction, unescape } from '../actions';
 
 jest.mock('librechat-data-provider', () => ({
   ...jest.requireActual('librechat-data-provider'),
@@ -45,7 +45,7 @@ describe('runCardAction', () => {
     await expect(
       runCardAction({ type: 'intent', payload: { intent: 'ankl:lock', params } }),
     ).resolves.toEqual({ kind: 'done', intent: 'ankl:lock' });
-    expect(post).toHaveBeenCalledWith(INTENTS['ankl:lock'], params);
+    expect(post).toHaveBeenCalledWith('/api/ankl/metrics/lock', params);
   });
 
   it('reports the server status and code when BOS refuses', async () => {
@@ -81,5 +81,65 @@ describe('runCardAction', () => {
     await expect(
       runCardAction({ type: 'link', payload: { url: 'https://x.test' } }),
     ).resolves.toEqual({ kind: 'ignored' });
+  });
+
+  it('approves a BOS write with only its digest and reports the reference', async () => {
+    post.mockResolvedValue({ status: 'executed', result: { external_ref: 'ref-9' } });
+    const params = { write_id: 'w_1', digest: 'abc', extra: 'x' };
+    await expect(
+      runCardAction({ type: 'intent', payload: { intent: 'ankl:approve_write', params } }),
+    ).resolves.toEqual({ kind: 'done', intent: 'ankl:approve_write', ref: 'ref-9' });
+    expect(post).toHaveBeenCalledWith('/api/ankl/writes/w_1/approve', { digest: 'abc' });
+  });
+
+  it('rejects a BOS write with an empty body', async () => {
+    post.mockResolvedValue({ status: 'rejected' });
+    await expect(
+      runCardAction({
+        type: 'intent',
+        payload: { intent: 'ankl:reject_write', params: { write_id: 'w_1' } },
+      }),
+    ).resolves.toEqual({ kind: 'done', intent: 'ankl:reject_write' });
+    expect(post).toHaveBeenCalledWith('/api/ankl/writes/w_1/reject', {});
+  });
+
+  it('refuses a write card with a bad id or missing digest without calling BOS', async () => {
+    for (const params of [{ write_id: '../auth', digest: 'a' }, { write_id: 'w_1' }]) {
+      await expect(
+        runCardAction({ type: 'intent', payload: { intent: 'ankl:approve_write', params } }),
+      ).resolves.toEqual({
+        kind: 'failed',
+        intent: 'ankl:approve_write',
+        status: 0,
+        code: 'invalid_params',
+      });
+    }
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('maps write outcomes to their toasts', () => {
+    const approve = 'ankl:approve_write';
+    expect(cardToast({ kind: 'done', intent: approve, ref: 'r1' })).toEqual({
+      status: 'success',
+      key: 'com_ankl_card_write_approved_ref',
+      vars: { ref: 'r1' },
+    });
+    expect(cardToast({ kind: 'done', intent: approve }).key).toBe('com_ankl_card_write_approved');
+    expect(cardToast({ kind: 'done', intent: 'ankl:reject_write' }).key).toBe(
+      'com_ankl_card_write_rejected',
+    );
+    expect(
+      cardToast({ kind: 'failed', intent: approve, status: 500, code: 'audit_failed' }).key,
+    ).toBe('com_ankl_card_not_completed');
+    expect(
+      cardToast({ kind: 'failed', intent: approve, status: 409, code: 'digest_mismatch' }),
+    ).toEqual({
+      status: 'error',
+      key: 'com_ankl_card_write_failed',
+      vars: { code: 'digest_mismatch' },
+    });
+    expect(
+      cardToast({ kind: 'failed', intent: 'ankl:lock', status: 403, code: 'forbidden' }).key,
+    ).toBe('com_ankl_card_forbidden');
   });
 });

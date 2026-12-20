@@ -14,10 +14,32 @@
 import type { UIActionResult } from '@mcp-ui/client';
 import { AnklError, postJson } from './api/anklClient';
 
-/** BOS intent → BFF route. Add new `ankl:` intents here as BOS ships them. */
-export const INTENTS: Record<string, string> = {
-  'ankl:lock': '/api/ankl/metrics/lock',
-  'ankl:ingest': '/api/ankl/ingest',
+type Params = Record<string, unknown>;
+type Route = (params: Params) => { path: string; body: Params } | null;
+
+/** BOS write ids are opaque tokens; anything else is refused rather than put in a path. */
+const writeId = (params: Params): string | null =>
+  typeof params.write_id === 'string' && /^[\w-]{1,128}$/.test(params.write_id)
+    ? params.write_id
+    : null;
+
+/**
+ * BOS intent → BFF request. Add new `ankl:` intents here as BOS ships them. Returns null when
+ * the card's params can't form a valid request.
+ */
+export const INTENTS: Record<string, Route> = {
+  'ankl:lock': (params) => ({ path: '/api/ankl/metrics/lock', body: params }),
+  'ankl:ingest': (params) => ({ path: '/api/ankl/ingest', body: params }),
+  'ankl:approve_write': (params) => {
+    const id = writeId(params);
+    return id && typeof params.digest === 'string'
+      ? { path: `/api/ankl/writes/${id}/approve`, body: { digest: params.digest } }
+      : null;
+  },
+  'ankl:reject_write': (params) => {
+    const id = writeId(params);
+    return id ? { path: `/api/ankl/writes/${id}/reject`, body: {} } : null;
+  },
 };
 
 const ENTITIES: Record<string, string> = {
@@ -50,7 +72,7 @@ export function isAnklResource(uri: unknown): boolean {
 
 export type CardOutcome =
   | { kind: 'ask'; text: string }
-  | { kind: 'done'; intent: string }
+  | { kind: 'done'; intent: string; ref?: string }
   | { kind: 'failed'; intent: string; status: number; code: string }
   | { kind: 'ignored' };
 
@@ -77,13 +99,70 @@ export async function runCardAction(raw: UIActionResult): Promise<CardOutcome> {
   if (!route) {
     return { kind: 'failed', intent, status: 0, code: 'unknown_intent' };
   }
+  const call = route(params ?? {});
+  if (!call) {
+    return { kind: 'failed', intent, status: 0, code: 'invalid_params' };
+  }
   try {
-    await postJson(route, params ?? {});
-    return { kind: 'done', intent };
+    const body = await postJson<Params, { result?: { external_ref?: unknown } }>(
+      call.path,
+      call.body,
+    );
+    const ref = body?.result?.external_ref;
+    return { kind: 'done', intent, ...(typeof ref === 'string' && ref ? { ref } : {}) };
   } catch (err) {
     if (err instanceof AnklError) {
       return { kind: 'failed', intent, status: err.status, code: err.code };
     }
     return { kind: 'failed', intent, status: 0, code: 'unreachable' };
   }
+}
+
+const WRITES = new Set(['ankl:approve_write', 'ankl:reject_write']);
+
+export type CardToastKey =
+  | 'com_ankl_card_done'
+  | 'com_ankl_card_locked'
+  | 'com_ankl_card_write_approved'
+  | 'com_ankl_card_write_approved_ref'
+  | 'com_ankl_card_write_rejected'
+  | 'com_ankl_card_write_failed'
+  | 'com_ankl_card_not_completed'
+  | 'com_ankl_card_unknown'
+  | 'com_ankl_card_forbidden'
+  | 'com_ankl_card_failed';
+
+/** The toast for a finished intent: which localized message, with what values. */
+export function cardToast(outcome: Extract<CardOutcome, { kind: 'done' | 'failed' }>): {
+  status: 'success' | 'error';
+  key: CardToastKey;
+  vars?: Record<string, string>;
+} {
+  if (outcome.kind === 'done') {
+    if (outcome.intent === 'ankl:lock') {
+      return { status: 'success', key: 'com_ankl_card_locked' };
+    }
+    if (outcome.intent === 'ankl:reject_write') {
+      return { status: 'success', key: 'com_ankl_card_write_rejected' };
+    }
+    if (outcome.intent === 'ankl:approve_write') {
+      return outcome.ref
+        ? { status: 'success', key: 'com_ankl_card_write_approved_ref', vars: { ref: outcome.ref } }
+        : { status: 'success', key: 'com_ankl_card_write_approved' };
+    }
+    return { status: 'success', key: 'com_ankl_card_done' };
+  }
+  if (outcome.code === 'unknown_intent') {
+    return { status: 'error', key: 'com_ankl_card_unknown' };
+  }
+  if (WRITES.has(outcome.intent)) {
+    if (outcome.code === 'audit_failed') {
+      return { status: 'error', key: 'com_ankl_card_not_completed' };
+    }
+    return { status: 'error', key: 'com_ankl_card_write_failed', vars: { code: outcome.code } };
+  }
+  if (outcome.status === 403) {
+    return { status: 'error', key: 'com_ankl_card_forbidden' };
+  }
+  return { status: 'error', key: 'com_ankl_card_failed' };
 }

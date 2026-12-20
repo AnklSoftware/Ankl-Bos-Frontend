@@ -8,6 +8,8 @@ import {
   MAX_CHAT_PROJECT_INSTRUCTIONS_LENGTH,
   MAX_CHAT_PROJECT_FILES,
   MAX_CHAT_PROJECT_FILES_CEILING,
+  MAX_CHAT_PROJECT_SPACES,
+  MAX_CHAT_PROJECT_SPACES_CEILING,
   MAX_CHAT_PROJECT_DESCRIPTION_LENGTH_CEILING,
   MAX_CHAT_PROJECT_INSTRUCTIONS_LENGTH_CEILING,
   DEFAULT_MAX_RETAINED_TOOL_COUNT_CHARS,
@@ -95,6 +97,8 @@ export {
   MAX_CHAT_PROJECT_INSTRUCTIONS_LENGTH,
   MAX_CHAT_PROJECT_FILES,
   MAX_CHAT_PROJECT_FILES_CEILING,
+  MAX_CHAT_PROJECT_SPACES,
+  MAX_CHAT_PROJECT_SPACES_CEILING,
   MAX_CHAT_PROJECT_DESCRIPTION_LENGTH_CEILING,
   MAX_CHAT_PROJECT_INSTRUCTIONS_LENGTH_CEILING,
 } from './limits';
@@ -4785,6 +4789,14 @@ export const chatProjectsConfigSchema = z
       .max(MAX_CHAT_PROJECT_FILES_CEILING)
       .optional()
       .default(MAX_CHAT_PROJECT_FILES),
+    /** Maximum ANKL Spaces referenced by one Chat Project. Defaults to 50. */
+    maxSpaces: z
+      .number()
+      .int()
+      .positive()
+      .max(MAX_CHAT_PROJECT_SPACES_CEILING)
+      .optional()
+      .default(MAX_CHAT_PROJECT_SPACES),
     /** Maximum instruction characters stored for one Chat Project. Defaults to 16000. */
     maxInstructionsLength: z
       .number()

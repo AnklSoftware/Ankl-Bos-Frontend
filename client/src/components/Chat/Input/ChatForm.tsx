@@ -81,10 +81,6 @@ import useDictation from '~/hooks/Input/useDictation';
 import { useGetStartupConfig } from '~/data-provider';
 import { lazyWithRecovery } from '~/lib/assets/lazy';
 import TextareaHeader from './TextareaHeader';
-// [ANKL] Adaptive-ingest file-attach: reads a CSV/JSON, assesses it via the BFF,
-// and injects the server's assessment so BOS can answer via `query` exploratory mode.
-import AnklIngestButton from '~/components/Ankl/AnklIngestButton';
-import { ANKL_LIVE } from '~/components/Ankl/api/anklClient';
 import { composerTextareaId } from '~/common';
 import AutoPlayAudio from './AutoPlayAudio';
 import Actions from './Composer/Actions';
@@ -644,18 +640,6 @@ const ChatForm = memo(function ChatForm({
     ],
   );
 
-  /* [ANKL] The dataset-ingest paperclip, rendered in the composer's start-of-row
-     attach spot (next to the `+`) as the single replacement for LibreChat's
-     native file-attach. Live-only, and only the routed (primary) composer, which
-     is the one that injects the ingest assessment into the active conversation. */
-  const anklAttachSlot = useMemo(
-    () =>
-      ANKL_LIVE && routed ? (
-        <AnklIngestButton submitMessage={submitMessage} disabled={disableInputs} />
-      ) : null,
-    [routed, submitMessage, disableInputs],
-  );
-
   const approvalSlot = useMemo(
     () => (
       <div className="flex items-center gap-1.5 empty:hidden">
@@ -946,7 +930,6 @@ const ChatForm = memo(function ChatForm({
           showSpeech={SpeechToText}
           speechDisabled={speechDisabled}
           dictation={dictation}
-          anklAttachSlot={anklAttachSlot}
           approvalSlot={approvalSlot}
           actionSlot={actionSlot}
           hasAddedConversation={addedConvo != null}

@@ -42,6 +42,7 @@ import ProjectDeleteDialog from './ProjectDeleteDialog';
 import ProjectResources from './ProjectResources';
 import ProjectChatList from './ProjectChatList';
 import { clearMessagesCache } from '~/utils';
+import ProjectSpaces from './ProjectSpaces';
 import ProjectEditor from './ProjectEditor';
 import store from '~/store';
 
@@ -49,8 +50,9 @@ type ChatSortField = 'updatedAt' | 'createdAt';
 
 const WORKSPACE_PANEL_IDS_RTL = ['project-chats', 'project-details'];
 const WORKSPACE_PANEL_IDS = ['project-details', 'project-chats'];
-const DETAILS_PANEL_IDS_WITH_FILES = ['project-instructions', 'project-files'];
-const DETAILS_PANEL_IDS = ['project-instructions'];
+/* [ANKL] Every project lists its BOS Spaces beside its instructions. */
+const DETAILS_PANEL_IDS_WITH_FILES = ['project-instructions', 'project-spaces', 'project-files'];
+const DETAILS_PANEL_IDS = ['project-instructions', 'project-spaces'];
 
 /** Both separators grab from a band this wide, and the junction that moves all three
  *  panels is where the two bands cross: at the library's 10px default the crossing is
@@ -396,18 +398,29 @@ export default function ProjectWorkspace() {
           >
             <ResizablePanel
               id="project-instructions"
-              defaultSize="55"
+              defaultSize={filesSection != null ? '40' : '60'}
               minSize={detailsPanelMinSize}
               className="min-h-0"
             >
               <div className="h-full pe-3 pb-3">{instructionsSection}</div>
+            </ResizablePanel>
+            <ResizableHandleAlt withHandle />
+            <ResizablePanel
+              id="project-spaces"
+              defaultSize={filesSection != null ? '25' : '40'}
+              minSize={detailsPanelMinSize}
+              className="min-h-0"
+            >
+              <div className="h-full py-3 pe-3">
+                <ProjectSpaces project={project} />
+              </div>
             </ResizablePanel>
             {filesSection != null && (
               <>
                 <ResizableHandleAlt withHandle />
                 <ResizablePanel
                   id="project-files"
-                  defaultSize="45"
+                  defaultSize="35"
                   minSize={detailsPanelMinSize}
                   className="min-h-0"
                 >

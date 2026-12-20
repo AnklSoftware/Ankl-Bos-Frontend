@@ -1,6 +1,7 @@
 import { Loader2, AlertTriangle, Gauge } from 'lucide-react';
 import type { Space } from '../fixtures/spaces';
 import { renderSpace, useAsync } from '../api/anklClient';
+import { displayWidgets } from '../fixtures/steps';
 import { useLocalize } from '~/hooks';
 
 const KPI = 'kpi_card';
@@ -10,13 +11,7 @@ const KPI = 'kpi_card';
  * helper) when it is a composition whose render step uses `chart_type: kpi_card`.
  */
 export function isKpi(space: Space): boolean {
-  if (space.widgets[0]?.chart_type === KPI) {
-    return true;
-  }
-  return (
-    space.steps?.some((step) => step.primitive === 'render' && step.params.chart_type === KPI) ??
-    false
-  );
+  return displayWidgets(space)[0]?.chart_type === KPI;
 }
 
 /** One tile: the server-built KPI HTML (value + delta) in a sandboxed iframe, untouched. */

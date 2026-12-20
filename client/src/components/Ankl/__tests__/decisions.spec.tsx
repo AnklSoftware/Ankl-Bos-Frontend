@@ -213,4 +213,79 @@ describe('Memory', () => {
     expect(deleteMemory).not.toHaveBeenCalled();
     expect(screen.getByText('Keep me')).toBeInTheDocument();
   });
+
+  describe('evidence', () => {
+    it('sends evidence links as BOS informed_by links and rejects non-http URLs', async () => {
+      getDecisions.mockResolvedValue([]);
+      logDecision.mockResolvedValue(decision('D-1', 'Hire', '2026-12-02'));
+      render(<View />);
+      await userEvent.click(await screen.findByRole('button', { name: 'com_ankl_decisions_log' }));
+      const dialog = await screen.findByRole('dialog');
+      const url = within(dialog).getByLabelText('com_ankl_decisions_evidence_url');
+      await userEvent.type(url, 'javascript:alert(1)');
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: 'com_ankl_decisions_evidence_add' }),
+      );
+      expect(within(dialog).getByText('com_ankl_decisions_evidence_invalid')).toBeInTheDocument();
+      await userEvent.clear(url);
+      await userEvent.type(url, 'https://example.com/report');
+      await userEvent.type(
+        within(dialog).getByLabelText('com_ankl_decisions_evidence_label'),
+        'Q4 report',
+      );
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: 'com_ankl_decisions_evidence_add' }),
+      );
+      expect(within(dialog).getByText('Q4 report')).toBeInTheDocument();
+      await userEvent.type(within(dialog).getByLabelText('com_ankl_decisions_title'), 'Hire');
+      await userEvent.type(within(dialog).getByLabelText('com_ankl_decisions_what'), 'Hire one');
+      await userEvent.type(within(dialog).getByLabelText('com_ankl_decisions_why'), 'Growth');
+      await userEvent.type(
+        within(dialog).getByLabelText('com_ankl_decisions_alternatives'),
+        'Wait',
+      );
+      await userEvent.type(
+        within(dialog).getByLabelText('com_ankl_decisions_assumptions'),
+        'Cash ok',
+      );
+      await userEvent.type(
+        within(dialog).getByLabelText('com_ankl_decisions_review'),
+        '2027-02-01',
+      );
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: 'com_ankl_decisions_log_confirm' }),
+      );
+      await waitFor(() => expect(logDecision).toHaveBeenCalledTimes(1));
+      expect(logDecision.mock.calls[0][0].links).toEqual([
+        {
+          target_id: 'https://example.com/report',
+          target_version: null,
+          relationship: 'informed_by',
+          notes: 'Q4 report',
+        },
+      ]);
+    });
+
+    it('renders evidence links on a decision and skips non-http targets', async () => {
+      getDecisions.mockResolvedValue([
+        {
+          ...decision('D-1', 'Hire', '2026-12-02'),
+          links: [
+            {
+              target_id: 'https://example.com/a',
+              target_version: null,
+              relationship: 'informed_by',
+              notes: 'Report A',
+            },
+            { target_id: 'javascript:alert(1)', target_version: null, relationship: 'informed_by' },
+            { target_id: 'D-0001', target_version: 1, relationship: 'supersedes' },
+          ],
+        },
+      ]);
+      render(<View />);
+      const link = await screen.findByRole('link', { name: 'Report A' });
+      expect(link).toHaveAttribute('href', 'https://example.com/a');
+      expect(screen.getAllByRole('link')).toHaveLength(1);
+    });
+  });
 });

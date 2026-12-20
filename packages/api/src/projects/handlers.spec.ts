@@ -39,6 +39,8 @@ function setup(overrides: Partial<Parameters<typeof createProjectHandlers>[0]> =
     assignConversationToProject: jest.fn(),
     addChatProjectFile: jest.fn(),
     removeChatProjectFile: jest.fn(),
+    addChatProjectSpace: jest.fn().mockResolvedValue({ _id: projectId, spaces: [] }),
+    removeChatProjectSpace: jest.fn().mockResolvedValue({ _id: projectId, spaces: [] }),
     getProjectFiles: jest.fn().mockResolvedValue([]),
     getAvailableProjectFiles: jest.fn().mockResolvedValue({ files: [], nextCursor: null }),
     ...overrides,
@@ -261,5 +263,90 @@ describe('ChatProject handlers', () => {
     await handlers.listAvailableProjectFiles(request({ params: { projectId } }), res);
     expect(result.statusCode).toBe(404);
     expect(deps.getAvailableProjectFiles).not.toHaveBeenCalled();
+  });
+});
+
+describe('ChatProject Space handlers', () => {
+  const body = { space_id: ' s1 ', name: ' Sales ' };
+
+  it('adds a trimmed Space with the configured limits', async () => {
+    const { handlers, deps } = setup();
+    const { res, result } = response();
+    const config = { projects: { maxSpaces: 3 } };
+    await handlers.addProjectSpace(request({ params: { projectId }, body, config }), res);
+    expect(result.statusCode).toBe(200);
+    expect(deps.addChatProjectSpace).toHaveBeenCalledWith(
+      'owner',
+      projectId,
+      { space_id: 's1', name: 'Sales' },
+      config.projects,
+    );
+  });
+
+  it.each([
+    ['missing id', { name: 'x' }],
+    ['blank id', { space_id: '  ', name: 'x' }],
+    ['long id', { space_id: 'x'.repeat(129), name: 'x' }],
+    ['non-string name', { space_id: 'a', name: 5 }],
+    ['blank name', { space_id: 'a', name: ' ' }],
+    ['long name', { space_id: 'a', name: 'x'.repeat(201) }],
+  ])('rejects %s before persistence', async (_label, invalid) => {
+    const { handlers, deps } = setup();
+    const { res, result } = response();
+    await handlers.addProjectSpace(request({ params: { projectId }, body: invalid }), res);
+    expect(result.statusCode).toBe(400);
+    expect(deps.addChatProjectSpace).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 for an invalid or foreign project', async () => {
+    const { handlers, deps } = setup({ addChatProjectSpace: jest.fn().mockResolvedValue(null) });
+    const bad = response();
+    await handlers.addProjectSpace(request({ params: { projectId: 'nope' }, body }), bad.res);
+    expect(bad.result.statusCode).toBe(404);
+    expect(deps.addChatProjectSpace).not.toHaveBeenCalled();
+    const foreign = response();
+    await handlers.addProjectSpace(request({ params: { projectId }, body }), foreign.res);
+    expect(foreign.result.statusCode).toBe(404);
+  });
+
+  it('answers 400 with a stable code at the cap', async () => {
+    const { handlers } = setup({
+      addChatProjectSpace: jest.fn().mockRejectedValue(new Error('Project space limit reached')),
+    });
+    const { res, result } = response();
+    await handlers.addProjectSpace(request({ params: { projectId }, body }), res);
+    expect(result.statusCode).toBe(400);
+    expect(result.body).toEqual({
+      error: 'Project space limit reached',
+      code: 'PROJECT_SPACE_LIMIT',
+    });
+  });
+
+  it('does not leak unexpected failures', async () => {
+    const { handlers } = setup({
+      addChatProjectSpace: jest.fn().mockRejectedValue(new Error('mongo://secret')),
+    });
+    const { res, result } = response();
+    await handlers.addProjectSpace(request({ params: { projectId }, body }), res);
+    expect(result.statusCode).toBe(500);
+    expect(JSON.stringify(result.body)).not.toContain('secret');
+  });
+
+  it('removes a Space and answers 404 for a missing project', async () => {
+    const removeChatProjectSpace = jest
+      .fn()
+      .mockResolvedValueOnce({ _id: projectId, spaces: [] })
+      .mockResolvedValueOnce(null);
+    const { handlers } = setup({ removeChatProjectSpace });
+    const ok = response();
+    await handlers.removeProjectSpace(request({ params: { projectId, spaceId: 's1' } }), ok.res);
+    expect(ok.result.statusCode).toBe(200);
+    expect(removeChatProjectSpace).toHaveBeenCalledWith('owner', projectId, 's1');
+    const missing = response();
+    await handlers.removeProjectSpace(
+      request({ params: { projectId, spaceId: 's1' } }),
+      missing.res,
+    );
+    expect(missing.result.statusCode).toBe(404);
   });
 });

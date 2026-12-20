@@ -1,33 +1,26 @@
-import { useCallback } from 'react';
+import { useMemo, useState, useCallback } from 'react';
+import { Link2 } from 'lucide-react';
 import type {
   PaletteSources,
   PaletteSourcesInput,
   PaletteCatalogSection,
 } from '@librechat/chat/react';
-import type { ChangeEvent, Ref, RefObject } from 'react';
-import type { TToolFavoriteType, TFile } from 'librechat-data-provider';
+import type { TToolFavoriteType } from 'librechat-data-provider';
 import type { PaletteEntry } from '~/hooks/Input/usePaletteEntries';
+import { SharePointPickerDialog } from '~/components/SharePoint';
 import useToolFavorites from '~/hooks/Input/useToolFavorites';
+import { ANKL_LIVE } from '~/components/Ankl/api/anklClient';
+import useRecentFiles from '~/hooks/Input/useRecentFiles';
+import useAttachItems from '~/hooks/Input/useAttachItems';
 import { useMCPRefresh } from '~/hooks/MCP/useMCPRefresh';
 import { useBadgeRowContext } from '~/Providers';
+import { isUnifiedUploadMode } from '~/utils';
+import { useLocalize } from '~/hooks';
+import ImportUrl from './ImportUrl';
 import Catalog from './Catalog';
 
-// [ANKL] Native file-upload is removed from the `+` palette. In ANKL the only
-// attach control is the dataset-ingest paperclip (see `AnklIngestButton`), which
-// routes uploads through the ANKL ingest BFF; the LibreChat-native upload
-// destinations (local machine, image, file-search, code env, SharePoint) and the
-// recent-files list went nowhere in our product, so they are neutralized here
-// rather than offered as dead ends. The palette keeps its real product surfaces:
-// tools, skills and MCP servers. We no longer build `useAttachItems` /
-// `useRecentFiles` at all, and we drop the `'files'` catalog section.
 /** The sections `Catalog` lists in full behind their "Show all" button. */
-const CATALOGS: readonly PaletteCatalogSection[] = ['skill', 'mcp'];
-
-/** [ANKL] A stable no-op file input ref: native upload is disabled, so nothing mounts it. */
-const ANKL_NO_FILE_INPUT: RefObject<HTMLInputElement> = { current: null };
-/** [ANKL] Stable empty collections so the palette's row list is not rebuilt each render. */
-const ANKL_NO_ATTACH: readonly never[] = [];
-const ANKL_NO_FILES: readonly TFile[] = [];
+const CATALOGS: readonly PaletteCatalogSection[] = ['skill', 'mcp', 'files'];
 
 /**
  * Favorites, upload destinations, recent files and the dialogs the palette hands off to.
@@ -46,35 +39,90 @@ export function usePaletteSources(input: PaletteSourcesInput): PaletteSources {
       (mcpManager?.availableMCPServers.length ?? 0) > 0,
   });
   const favorites = useToolFavorites();
+  const recent = useRecentFiles(
+    input.mounted && input.canAttach,
+    {
+      files: input.files,
+      setFiles: input.setFiles,
+      conversation: input.conversation,
+      endpoint: input.endpoint,
+      endpointType: input.endpointType,
+      endpointFileConfig: input.endpointFileConfig,
+    },
+    input.search,
+  );
   const toggle = useCallback(
     (itemType: string, itemId: string) =>
       favorites.toggleFavorite(itemType as TToolFavoriteType, itemId),
     [favorites],
   );
+  const attach = useAttachItems({
+    index: input.index,
+    agentId: input.agentId,
+    endpoint: input.endpoint,
+    endpointType: input.endpointType,
+    endpointFileConfig: input.endpointFileConfig,
+    useResponsesApi: input.useResponsesApi,
+    conversationId: input.conversationId,
+    conversation: input.conversation,
+    files: input.files,
+    setFiles: input.setFiles,
+    setFilesLoading: input.setFilesLoading,
+    isUnifiedMode: isUnifiedUploadMode(input.endpointFileConfig, input.canAttach),
+  });
 
-  // [ANKL] Native upload removed: no attach entries, no recent files, a no-op
-  // file input, and a no-op `attachFile`. The palette now only lists tools,
-  // skills and MCP. Dataset attach lives on the ANKL ingest paperclip instead.
+  const localize = useLocalize();
+  const [importOpen, setImportOpen] = useState(false);
+  /* [ANKL] Registering a dataset needs BOS, so the row only exists in live mode. */
+  const attachEntries = useMemo(
+    () =>
+      ANKL_LIVE
+        ? [
+            ...attach.entries,
+            {
+              id: 'ankl:import-url',
+              label: localize('com_ankl_import_open'),
+              primary: true,
+              icon: <Link2 className="icon-md" aria-hidden="true" />,
+              onSelect: () => setImportOpen(true),
+            },
+          ]
+        : attach.entries,
+    [attach.entries, localize],
+  );
+
   return {
     favorites: true,
     favoriteKeys: favorites.keys,
     toggleFavorite: toggle,
-    attachEntries: ANKL_NO_ATTACH,
-    fileInputRef: ANKL_NO_FILE_INPUT as Ref<HTMLInputElement>,
-    onFileChange: (_event: ChangeEvent<HTMLInputElement>) => undefined,
-    recentFiles: ANKL_NO_FILES,
-    attachFile: (_file: TFile) => undefined,
+    attachEntries,
+    fileInputRef: attach.inputRef,
+    onFileChange: attach.onFileChange,
+    recentFiles: recent.files,
+    attachFile: recent.attach,
     catalogs: CATALOGS,
     overlays: (
-      <Catalog
-        section={input.catalog}
-        onClose={input.closeCatalog}
-        entries={input.entries as PaletteEntry[]}
-        returnFocusRef={input.catalogReturnRef}
-        // [ANKL] Native attach removed; the files catalog is no longer offered,
-        // so this handoff only ever closes the (skill/mcp) catalog.
-        onAttach={() => input.closeCatalog()}
-      />
+      <>
+        <SharePointPickerDialog
+          isOpen={attach.isSharePointDialogOpen}
+          onOpenChange={attach.setIsSharePointDialogOpen}
+          onFilesSelected={attach.onSharePointFilesSelected}
+          isDownloading={attach.isProcessing}
+          downloadProgress={attach.downloadProgress}
+          maxSelectionCount={attach.maxSelectionCount}
+        />
+        {ANKL_LIVE && <ImportUrl open={importOpen} onOpenChange={setImportOpen} />}
+        <Catalog
+          section={input.catalog}
+          onClose={input.closeCatalog}
+          entries={input.entries as PaletteEntry[]}
+          returnFocusRef={input.catalogReturnRef}
+          onAttach={(file) => {
+            input.closeCatalog();
+            recent.attach(file);
+          }}
+        />
+      </>
     ),
   };
 }

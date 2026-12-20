@@ -346,6 +346,16 @@ export interface AnklDecision {
   review_date: string;
   audience: string[];
   created_at: string;
+  /** Evidence and related-decision links (contracts/decision-object.md DecisionLink). */
+  links?: DecisionLink[];
+}
+
+/** External evidence has an http(s) URL in `target_id`, a null `target_version`, and the label in `notes`. */
+export interface DecisionLink {
+  target_id: string;
+  target_version: number | null;
+  relationship: string;
+  notes?: string;
 }
 
 /** An assumption the decision relies on; the server only requires `id` + `statement` here. */
@@ -364,6 +374,7 @@ export interface DecisionInput {
   assumptions: DecisionAssumption[];
   review_date: string;
   audience: string[];
+  links?: DecisionLink[];
 }
 
 /** `GET /api/ankl/decisions` → decisions the caller's role may read, newest first. */

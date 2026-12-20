@@ -46,6 +46,7 @@ import {
   cancelFileSearchUpload,
   completeFileSearchUpload,
 } from './search';
+import useDatasetRegistration from '~/components/Ankl/useDatasetRegistration';
 import { useGetFileConfig, useUploadFileMutation } from '~/data-provider';
 import useAgentUploadTarget from '~/hooks/Agents/useAgentUploadTarget';
 import useLocalize, { TranslationKeys } from '~/hooks/useLocalize';
@@ -243,6 +244,8 @@ const useFileHandlingCore = (params: UseFileHandling | undefined, fileState: Fil
   const localize = useLocalize();
   const queryClient = useQueryClient();
   const { showToast } = useToastContext();
+  /** [ANKL] Also registers attached spreadsheets with BOS as queryable datasets. */
+  const registerWithBos = useDatasetRegistration();
   const [errors, setErrors] = useState<string[]>([]);
   const { startUploadTimer, clearUploadTimer } = useDelayedUploadToast();
   const { files, setFiles, conversation, index = 0 } = fileState;
@@ -1172,6 +1175,8 @@ const useFileHandlingCore = (params: UseFileHandling | undefined, fileState: Fil
       const accepted = await processFiles(fileList, _toolResource, lifecycle, assignedRecovery);
       if (!accepted) {
         releaseAssignedRecovery();
+      } else if (lifecycle?.pastedText == null) {
+        registerWithBos(fileList);
       }
       return accepted;
     } catch (error) {

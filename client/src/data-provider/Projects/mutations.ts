@@ -267,3 +267,46 @@ export const useRemoveProjectFileMutation = (): UseMutationResult<
     },
   );
 };
+
+export type ProjectSpaceMutationVariables = {
+  projectId: string;
+  space_id: string;
+};
+
+const invalidateProjectSpaces = (queryClient: QueryClient, projectId: string): void => {
+  queryClient.invalidateQueries({
+    queryKey: [QueryKeys.project, projectId],
+    refetchType: 'all',
+  });
+  queryClient.invalidateQueries([QueryKeys.projects]);
+};
+
+export const useAddProjectSpaceMutation = (): UseMutationResult<
+  TChatProject,
+  unknown,
+  ProjectSpaceMutationVariables & { name: string },
+  unknown
+> => {
+  const queryClient = useQueryClient();
+  return useMutation(
+    ({ projectId, space_id, name }) => dataService.addProjectSpace({ projectId, space_id, name }),
+    {
+      onSuccess: (_project, variables) => invalidateProjectSpaces(queryClient, variables.projectId),
+    },
+  );
+};
+
+export const useRemoveProjectSpaceMutation = (): UseMutationResult<
+  TChatProject,
+  unknown,
+  ProjectSpaceMutationVariables,
+  unknown
+> => {
+  const queryClient = useQueryClient();
+  return useMutation(
+    ({ projectId, space_id }) => dataService.removeProjectSpace({ projectId, space_id }),
+    {
+      onSuccess: (_project, variables) => invalidateProjectSpaces(queryClient, variables.projectId),
+    },
+  );
+};
