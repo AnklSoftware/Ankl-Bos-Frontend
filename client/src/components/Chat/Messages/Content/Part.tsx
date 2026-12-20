@@ -48,6 +48,7 @@ import {
   SubagentCall,
   SteerPart,
 } from './Parts';
+import AnklQueryBadge from '~/components/Ankl/AnklQueryBadge';
 import { getCachedPreview, getPartKeyIndex } from '~/utils';
 import BackgroundTaskCall from './Parts/BackgroundTaskCall';
 import { isError } from './ToolOutput/OutputRenderer';
@@ -374,7 +375,7 @@ const tools: Record<string, ToolRenderer> = {
   retrieval: renderRetrieval,
 };
 
-const renderDefaultTool: ToolRenderer = ({
+const renderPlainTool: ToolRenderer = ({
   toolCall,
   toolCallId,
   attachments,
@@ -405,6 +406,14 @@ const renderDefaultTool: ToolRenderer = ({
     toolPreparationDurationMs={toolCall.toolPreparationDurationMs}
     toolExecutionDurationMs={toolCall.toolExecutionDurationMs}
   />
+);
+
+/** [ANKL] Default tool card plus the working/unvalidated marker for exploratory BOS queries. */
+const renderDefaultTool: ToolRenderer = (props) => (
+  <>
+    {renderPlainTool(props)}
+    <AnklQueryBadge name={props.toolCall.name} output={props.toolCall.output} />
+  </>
 );
 
 /** Calls a name alone cannot route: programmatic bash by its arguments, handoffs by prefix. */
