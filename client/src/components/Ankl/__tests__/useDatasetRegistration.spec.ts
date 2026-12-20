@@ -6,8 +6,9 @@ const mockShowToast = jest.fn();
 jest.mock('@librechat/client', () => ({
   useToastContext: () => ({ showToast: mockShowToast }),
 }));
-jest.mock('~/hooks', () => ({
-  useLocalize: () => (key: string, vars?: Record<string, unknown>) =>
+jest.mock('~/hooks/useLocalize', () => ({
+  __esModule: true,
+  default: () => (key: string, vars?: Record<string, unknown>) =>
     vars ? `${key}:${JSON.stringify(vars)}` : key,
 }));
 jest.mock('../api/anklClient', () => ({ ANKL_LIVE: true }));
