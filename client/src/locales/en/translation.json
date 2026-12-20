@@ -4244,6 +4244,7 @@
   "com_ankl_agents_name": "Name",
   "com_ankl_agents_purpose": "Description",
   "com_ankl_agents_instructions": "Instructions",
+  "com_ankl_agents_review_approve": "Review & approve on the Agent Builder page",
   "com_ankl_agents_tools": "Tools (comma separated)",
   "com_ankl_agents_save": "Save draft",
   "com_ankl_agents_save_failed": "Couldn't save the agent. Try again.",
