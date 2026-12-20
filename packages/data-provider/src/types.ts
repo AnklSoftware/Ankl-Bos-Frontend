@@ -407,6 +407,14 @@ export type TUpdateConversationRequest = {
 
 export type TUpdateConversationResponse = TConversation;
 
+/** A reference to a BOS Space; the Space itself is stored by BOS, never by LibreChat. */
+export type TChatProjectSpace = {
+  space_id: string;
+  /** Display snapshot taken when the Space was added. */
+  name: string;
+  added_at: string;
+};
+
 export type TChatProject = {
   _id: string;
   name: string;
@@ -416,6 +424,7 @@ export type TChatProject = {
   file_ids?: string[];
   hasInstructions?: boolean;
   fileCount?: number;
+  spaces?: TChatProjectSpace[];
   user?: string;
   conversationCount: number;
   lastConversationAt?: string | null;

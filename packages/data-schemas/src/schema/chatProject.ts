@@ -34,6 +34,19 @@ const chatProjectSchema: Schema<IChatProjectDocument> = new Schema<IChatProjectD
       type: [String],
       default: [],
     },
+    spaces: {
+      type: [
+        new Schema(
+          {
+            space_id: { type: String, required: true, maxlength: 128 },
+            name: { type: String, required: true, maxlength: 200 },
+            added_at: { type: Date, default: Date.now },
+          },
+          { _id: false },
+        ),
+      ],
+      default: [],
+    },
     user: {
       type: String,
       required: true,

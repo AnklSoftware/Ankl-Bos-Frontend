@@ -1,6 +1,7 @@
 import {
   FileContext,
   MAX_CHAT_PROJECT_FILES,
+  MAX_CHAT_PROJECT_SPACES,
   MAX_CHAT_PROJECT_INSTRUCTIONS_LENGTH,
   MAX_CHAT_PROJECT_NAME_LENGTH,
   MAX_CHAT_PROJECT_DESCRIPTION_LENGTH,
@@ -25,6 +26,13 @@ export type CreateChatProjectInput = {
 export type UpdateChatProjectInput = Partial<CreateChatProjectInput> & {
   contextRevision?: number;
 };
+
+export type ChatProjectSpaceInput = {
+  space_id: string;
+  name: string;
+};
+
+export const CHAT_PROJECT_SPACE_LIMIT = 'Project space limit reached';
 
 export const CHAT_PROJECT_CONFLICT = 'Project revision conflict';
 
@@ -82,6 +90,17 @@ export interface ChatProjectMethods {
     projectId: string,
     fileId: string,
   ): Promise<IChatProject | null>;
+  addChatProjectSpace(
+    user: string,
+    projectId: string,
+    space: ChatProjectSpaceInput,
+    limits?: Partial<ChatProjectLimits>,
+  ): Promise<IChatProject | null>;
+  removeChatProjectSpace(
+    user: string,
+    projectId: string,
+    spaceId: string,
+  ): Promise<IChatProject | null>;
   assignConversationToProject(
     user: string,
     conversationId: string,
@@ -95,7 +114,7 @@ type ProjectCursor = {
 };
 export type ChatProjectLimits = Pick<
   TChatProjectsConfig,
-  'maxFiles' | 'maxInstructionsLength' | 'maxDescriptionLength'
+  'maxFiles' | 'maxSpaces' | 'maxInstructionsLength' | 'maxDescriptionLength'
 >;
 
 type ProjectStatsSnapshot = Pick<
@@ -109,6 +128,7 @@ const PROJECT_STATS_REFRESH_MAX_ATTEMPTS = 8;
 
 const resolveChatProjectLimits = (limits?: Partial<ChatProjectLimits>): ChatProjectLimits => ({
   maxFiles: limits?.maxFiles ?? MAX_CHAT_PROJECT_FILES,
+  maxSpaces: limits?.maxSpaces ?? MAX_CHAT_PROJECT_SPACES,
   maxInstructionsLength: limits?.maxInstructionsLength ?? MAX_CHAT_PROJECT_INSTRUCTIONS_LENGTH,
   maxDescriptionLength: limits?.maxDescriptionLength ?? MAX_CHAT_PROJECT_DESCRIPTION_LENGTH,
 });
@@ -461,6 +481,7 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
           contextRevision: 1,
           hasInstructions: { $ne: [{ $ifNull: ['$instructions', ''] }, ''] },
           fileCount: { $size: { $ifNull: ['$file_ids', []] } },
+          spaces: 1,
         },
       },
     ]);
@@ -661,6 +682,63 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
     return project ?? getChatProject(user, projectId);
   }
 
+  async function addChatProjectSpace(
+    user: string,
+    projectId: string,
+    space: ChatProjectSpaceInput,
+    limits?: Partial<ChatProjectLimits>,
+  ): Promise<IChatProject | null> {
+    const { maxSpaces } = resolveChatProjectLimits(limits);
+    const project = await getChatProject(user, projectId);
+    if (!project) {
+      return null;
+    }
+    const attached = (current: IChatProject | null): boolean =>
+      current?.spaces?.some((entry) => entry.space_id === space.space_id) === true;
+    if (attached(project)) {
+      return project;
+    }
+    const ChatProject = mongoose.models.ChatProject as Model<IChatProjectDocument>;
+    const updated = await ChatProject.findOneAndUpdate(
+      {
+        _id: project._id,
+        user,
+        'spaces.space_id': { $ne: space.space_id },
+        [`spaces.${maxSpaces - 1}`]: { $exists: false },
+      },
+      {
+        $push: { spaces: { space_id: space.space_id, name: space.name, added_at: new Date() } },
+        $inc: { contextRevision: 1 },
+      },
+      { new: true, runValidators: true },
+    ).lean<IChatProject>();
+    if (updated) {
+      return updated;
+    }
+    const current = await getChatProject(user, projectId);
+    if (!current || attached(current)) {
+      return current;
+    }
+    throw new Error(CHAT_PROJECT_SPACE_LIMIT);
+  }
+
+  async function removeChatProjectSpace(
+    user: string,
+    projectId: string,
+    spaceId: string,
+  ): Promise<IChatProject | null> {
+    if (!isValidObjectIdString(projectId)) {
+      return null;
+    }
+    const ChatProject = mongoose.models.ChatProject as Model<IChatProjectDocument>;
+    const project = await ChatProject.findOneAndUpdate(
+      { _id: new mongoose.Types.ObjectId(projectId), user, 'spaces.space_id': spaceId },
+      { $pull: { spaces: { space_id: spaceId } }, $inc: { contextRevision: 1 } },
+      { new: true },
+    ).lean<IChatProject>();
+    return project ?? getChatProject(user, projectId);
+  }
+
   async function deleteChatProject(
     user: string,
     projectId: string,
@@ -762,6 +840,8 @@ export function createChatProjectMethods(mongoose: typeof import('mongoose')): C
     deleteUserChatProjects,
     addChatProjectFile,
     removeChatProjectFile,
+    addChatProjectSpace,
+    removeChatProjectSpace,
     assignConversationToProject,
   };
 }

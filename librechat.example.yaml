@@ -49,6 +49,8 @@ cache: true
 projects:
   # Reference files that may be attached to one project (maximum 500).
   maxFiles: 50
+  # ANKL Spaces that may be referenced by one project (maximum 500).
+  maxSpaces: 50
   # Characters of project instructions stored and sent as guidance (maximum 200000).
   maxInstructionsLength: 16000
   # Characters of the project description shown in the workspace and sidebar (maximum 10000).

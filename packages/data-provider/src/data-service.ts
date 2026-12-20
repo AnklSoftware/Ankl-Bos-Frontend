@@ -1399,6 +1399,24 @@ export function removeProjectFile(payload: {
   return request.delete(endpoints.projectFile(payload.projectId, payload.file_id));
 }
 
+export function addProjectSpace(payload: {
+  projectId: string;
+  space_id: string;
+  name: string;
+}): Promise<t.TChatProject> {
+  return request.post(endpoints.projectSpaces(payload.projectId), {
+    space_id: payload.space_id,
+    name: payload.name,
+  });
+}
+
+export function removeProjectSpace(payload: {
+  projectId: string;
+  space_id: string;
+}): Promise<t.TChatProject> {
+  return request.delete(endpoints.projectSpace(payload.projectId, payload.space_id));
+}
+
 export function assignConversationToProject(
   payload: t.TAssignConversationToProjectRequest,
 ): Promise<t.TAssignConversationToProjectResponse> {

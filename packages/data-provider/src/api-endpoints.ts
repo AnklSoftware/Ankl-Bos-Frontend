@@ -300,6 +300,11 @@ export const projectAvailableFiles = (
 export const projectFile = (projectId: string, fileId: string) =>
   `${projectFiles(projectId)}/${encodeURIComponent(fileId)}`;
 
+export const projectSpaces = (projectId: string) => `${projectById(projectId)}/spaces`;
+
+export const projectSpace = (projectId: string, spaceId: string) =>
+  `${projectSpaces(projectId)}/${encodeURIComponent(spaceId)}`;
+
 export const projectConversation = (conversationId: string) =>
   `${projectsRoot}/conversations/${encodeURIComponent(conversationId)}`;
 

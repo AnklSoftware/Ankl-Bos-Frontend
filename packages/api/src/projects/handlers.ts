@@ -31,6 +31,9 @@ const PROJECT_NOT_FOUND = 'Project not found';
 const CONVERSATION_NOT_FOUND = 'Conversation not found';
 const PROJECT_FILE_UNAVAILABLE = 'Project file unavailable';
 const PROJECT_FILE_LIMIT_REACHED = 'Project file limit reached';
+const PROJECT_SPACE_LIMIT_REACHED = 'Project space limit reached';
+const MAX_SPACE_ID_LENGTH = 128;
+const MAX_SPACE_NAME_LENGTH = 200;
 
 const PROJECT_SORT_FIELDS = new Set<ChatProjectSortBy>(['name', 'createdAt', 'lastConversationAt']);
 
@@ -56,6 +59,8 @@ type ProjectHandlerDependencies = Pick<
   | 'assignConversationToProject'
   | 'addChatProjectFile'
   | 'removeChatProjectFile'
+  | 'addChatProjectSpace'
+  | 'removeChatProjectSpace'
 > & {
   getProjectFiles: GetProjectFiles;
   getAvailableProjectFiles: (
@@ -67,6 +72,22 @@ const getUserId = (req: ProjectRequest): string => req.user?.id ?? req.user?._id
 
 const normalizeString = (value: string | null | undefined): string =>
   typeof value === 'string' ? value.trim() : '';
+
+const parseSpaceInput = (
+  body: ProjectRequest['body'],
+):
+  | { space: { space_id: string; name: string }; error?: never }
+  | { space?: never; error: string } => {
+  const space_id = normalizeString(body?.space_id);
+  const name = normalizeString(body?.name);
+  if (!space_id || space_id.length > MAX_SPACE_ID_LENGTH) {
+    return { error: `space_id must be 1-${MAX_SPACE_ID_LENGTH} characters` };
+  }
+  if (!name || name.length > MAX_SPACE_NAME_LENGTH) {
+    return { error: `name must be 1-${MAX_SPACE_NAME_LENGTH} characters` };
+  }
+  return { space: { space_id, name } };
+};
 
 const parseAvailableProjectFilesLimit = (value: Request['query'][string]): number | null => {
   const raw = queryString(value);
@@ -147,6 +168,8 @@ export function createProjectHandlers(deps: ProjectHandlerDependencies): {
   listAvailableProjectFiles: (req: ProjectRequest, res: Response) => Promise<Response>;
   addProjectFile: (req: ProjectRequest, res: Response) => Promise<Response>;
   removeProjectFile: (req: ProjectRequest, res: Response) => Promise<Response>;
+  addProjectSpace: (req: ProjectRequest, res: Response) => Promise<Response>;
+  removeProjectSpace: (req: ProjectRequest, res: Response) => Promise<Response>;
 } {
   async function listProjects(req: ProjectRequest, res: Response): Promise<Response> {
     try {
@@ -418,6 +441,59 @@ export function createProjectHandlers(deps: ProjectHandlerDependencies): {
     }
   }
 
+  async function addProjectSpace(req: ProjectRequest, res: Response): Promise<Response> {
+    const { projectId } = req.params;
+    if (!isValidObjectIdString(projectId)) {
+      return res.status(404).json({ error: PROJECT_NOT_FOUND });
+    }
+    const parsed = parseSpaceInput(req.body);
+    if ('error' in parsed) {
+      return res.status(400).json({ error: parsed.error });
+    }
+
+    try {
+      const project = await deps.addChatProjectSpace(
+        getUserId(req),
+        projectId,
+        parsed.space,
+        req.config?.projects,
+      );
+      if (!project) {
+        return res.status(404).json({ error: PROJECT_NOT_FOUND });
+      }
+      return res.status(200).json(project);
+    } catch (error) {
+      if (error instanceof Error && error.message === PROJECT_SPACE_LIMIT_REACHED) {
+        return res
+          .status(400)
+          .json({ error: PROJECT_SPACE_LIMIT_REACHED, code: 'PROJECT_SPACE_LIMIT' });
+      }
+      logger.error('[projects] Error adding project space', error);
+      return res.status(500).json({ error: 'Error adding project space' });
+    }
+  }
+
+  async function removeProjectSpace(req: ProjectRequest, res: Response): Promise<Response> {
+    const { projectId, spaceId } = req.params;
+    if (!isValidObjectIdString(projectId)) {
+      return res.status(404).json({ error: PROJECT_NOT_FOUND });
+    }
+    if (typeof spaceId !== 'string' || spaceId.length === 0) {
+      return res.status(400).json({ error: 'spaceId must be a string' });
+    }
+
+    try {
+      const project = await deps.removeChatProjectSpace(getUserId(req), projectId, spaceId);
+      if (!project) {
+        return res.status(404).json({ error: PROJECT_NOT_FOUND });
+      }
+      return res.status(200).json(project);
+    } catch (error) {
+      logger.error('[projects] Error removing project space', error);
+      return res.status(500).json({ error: 'Error removing project space' });
+    }
+  }
+
   async function deleteProject(req: ProjectRequest, res: Response): Promise<Response> {
     const { projectId } = req.params;
     if (!isValidObjectIdString(projectId)) {
@@ -447,5 +523,7 @@ export function createProjectHandlers(deps: ProjectHandlerDependencies): {
     listAvailableProjectFiles,
     addProjectFile,
     removeProjectFile,
+    addProjectSpace,
+    removeProjectSpace,
   };
 }
