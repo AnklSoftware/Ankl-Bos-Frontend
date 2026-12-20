@@ -1,4 +1,5 @@
-import { useCallback } from 'react';
+import { useMemo, useState, useCallback } from 'react';
+import { Link2 } from 'lucide-react';
 import type {
   PaletteSources,
   PaletteSourcesInput,
@@ -8,11 +9,14 @@ import type { TToolFavoriteType } from 'librechat-data-provider';
 import type { PaletteEntry } from '~/hooks/Input/usePaletteEntries';
 import { SharePointPickerDialog } from '~/components/SharePoint';
 import useToolFavorites from '~/hooks/Input/useToolFavorites';
+import { ANKL_LIVE } from '~/components/Ankl/api/anklClient';
 import useRecentFiles from '~/hooks/Input/useRecentFiles';
 import useAttachItems from '~/hooks/Input/useAttachItems';
 import { useMCPRefresh } from '~/hooks/MCP/useMCPRefresh';
 import { useBadgeRowContext } from '~/Providers';
 import { isUnifiedUploadMode } from '~/utils';
+import { useLocalize } from '~/hooks';
+import ImportUrl from './ImportUrl';
 import Catalog from './Catalog';
 
 /** The sections `Catalog` lists in full behind their "Show all" button. */
@@ -67,11 +71,31 @@ export function usePaletteSources(input: PaletteSourcesInput): PaletteSources {
     isUnifiedMode: isUnifiedUploadMode(input.endpointFileConfig, input.canAttach),
   });
 
+  const localize = useLocalize();
+  const [importOpen, setImportOpen] = useState(false);
+  /* [ANKL] Registering a dataset needs BOS, so the row only exists in live mode. */
+  const attachEntries = useMemo(
+    () =>
+      ANKL_LIVE
+        ? [
+            ...attach.entries,
+            {
+              id: 'ankl:import-url',
+              label: localize('com_ankl_import_open'),
+              primary: true,
+              icon: <Link2 className="icon-md" aria-hidden="true" />,
+              onSelect: () => setImportOpen(true),
+            },
+          ]
+        : attach.entries,
+    [attach.entries, localize],
+  );
+
   return {
     favorites: true,
     favoriteKeys: favorites.keys,
     toggleFavorite: toggle,
-    attachEntries: attach.entries,
+    attachEntries,
     fileInputRef: attach.inputRef,
     onFileChange: attach.onFileChange,
     recentFiles: recent.files,
@@ -87,6 +111,7 @@ export function usePaletteSources(input: PaletteSourcesInput): PaletteSources {
           downloadProgress={attach.downloadProgress}
           maxSelectionCount={attach.maxSelectionCount}
         />
+        {ANKL_LIVE && <ImportUrl open={importOpen} onOpenChange={setImportOpen} />}
         <Catalog
           section={input.catalog}
           onClose={input.closeCatalog}
