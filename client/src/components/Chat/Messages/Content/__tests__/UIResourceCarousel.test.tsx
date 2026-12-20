@@ -6,18 +6,14 @@ import UIResourceCarousel from '~/components/Chat/Messages/Content/UIResourceCar
 import { handleUIAction } from '~/utils';
 
 const mockShowToast = jest.fn();
-jest.mock(
-  '@librechat/client',
-  () => ({
-    Button: ({
-      variant: _variant,
-      size: _size,
-      ...props
-    }: ComponentProps<'button'> & { variant?: string; size?: string }) => <button {...props} />,
-    useToastContext: () => ({ showToast: mockShowToast }),
-  }),
-  { virtual: true },
-);
+jest.mock('@librechat/client', () => ({
+  Button: ({
+    variant: _variant,
+    size: _size,
+    ...props
+  }: ComponentProps<'button'> & { variant?: string; size?: string }) => <button {...props} />,
+  useToastContext: () => ({ showToast: mockShowToast }),
+}));
 
 jest.mock('~/hooks', () => ({
   useLocalize: () => (key: string) =>
