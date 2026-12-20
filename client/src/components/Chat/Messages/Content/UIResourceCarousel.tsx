@@ -5,8 +5,8 @@ import type { UIResource } from 'librechat-data-provider';
 import type { UIActionResult } from '@mcp-ui/client';
 import UIResourceRenderer, { isSupportedUIResource } from '~/components/MCPUIResource/Renderer';
 import AnklDashboardToolbar, { isAnklDashboard } from '~/components/Ankl/AnklDashboardToolbar';
+import { cardToast, isAnklResource, runCardAction } from '~/components/Ankl/actions';
 import { useMessagePartsHost } from '~/Providers/MessagePartsHostContext';
-import { isAnklResource, runCardAction } from '~/components/Ankl/actions';
 import { cn, handleUIAction } from '~/utils';
 import { useLocalize } from '~/hooks';
 
@@ -37,22 +37,9 @@ const UIResourceCarousel: React.FC<UIResourceCarouselProps> = React.memo(({ uiRe
       const outcome = await runCardAction(result);
       if (outcome.kind === 'ask') {
         ask({ text: outcome.text });
-      } else if (outcome.kind === 'done') {
-        showToast({
-          status: 'success',
-          message: localize(
-            outcome.intent === 'ankl:lock' ? 'com_ankl_card_locked' : 'com_ankl_card_done',
-          ),
-        });
-      } else if (outcome.kind === 'failed') {
-        let key: 'com_ankl_card_unknown' | 'com_ankl_card_forbidden' | 'com_ankl_card_failed' =
-          'com_ankl_card_failed';
-        if (outcome.code === 'unknown_intent') {
-          key = 'com_ankl_card_unknown';
-        } else if (outcome.status === 403) {
-          key = 'com_ankl_card_forbidden';
-        }
-        showToast({ status: 'error', message: localize(key) });
+      } else if (outcome.kind !== 'ignored') {
+        const toast = cardToast(outcome);
+        showToast({ status: toast.status, message: localize(toast.key, toast.vars) });
       }
     },
     [ask, localize, showToast],
