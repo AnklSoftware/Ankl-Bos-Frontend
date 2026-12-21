@@ -122,6 +122,7 @@ jest.mock('~/files', () => ({
 
 jest.mock('~/prompts', () => ({
   generateArtifactsPrompt: jest.fn(() => null),
+  resolveArtifactsMode: jest.requireActual('~/prompts/artifacts').resolveArtifactsMode,
 }));
 
 jest.mock('../resources', () => ({
