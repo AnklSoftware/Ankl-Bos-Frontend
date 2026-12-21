@@ -11,6 +11,7 @@ export * from './Memories';
 export * from './Messages';
 export * from './Misc';
 export * from './Projects';
+export * from './Pages';
 /* Scheduled chats */
 export * from './Schedules';
 export * from './Subagents';

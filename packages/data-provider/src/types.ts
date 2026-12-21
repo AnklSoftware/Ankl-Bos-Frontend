@@ -415,6 +415,31 @@ export type TChatProjectSpace = {
   added_at: string;
 };
 
+/** A saved HTML page (an ANKL Space): a self-contained document the agent wrote. */
+export type TPageSummary = {
+  pageId: string;
+  title: string;
+  conversationId?: string;
+  messageId?: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type TPage = TPageSummary & { html: string };
+
+export type TPageListResponse = { pages: TPageSummary[] };
+
+export type TCreatePageRequest = {
+  title: string;
+  html: string;
+  conversationId?: string;
+  messageId?: string;
+};
+
+export type TUpdatePageRequest = { pageId: string; title?: string; html?: string };
+
+export type TDeletePageResponse = { pageId: string };
+
 export type TChatProject = {
   _id: string;
   name: string;

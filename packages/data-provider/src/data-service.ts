@@ -1353,6 +1353,27 @@ export function archiveAllConversations(): Promise<t.TArchiveAllConversationsRes
   return request.post(endpoints.archiveAllConversations(), {});
 }
 
+export function listPages(): Promise<t.TPageListResponse> {
+  return request.get(endpoints.pages());
+}
+
+export function getPage(pageId: string): Promise<t.TPage> {
+  return request.get(endpoints.page(pageId));
+}
+
+export function createPage(payload: t.TCreatePageRequest): Promise<t.TPage> {
+  return request.post(endpoints.pages(), payload);
+}
+
+export function updatePage(payload: t.TUpdatePageRequest): Promise<t.TPage> {
+  const { pageId, ...data } = payload;
+  return request.patch(endpoints.page(pageId), data);
+}
+
+export function deletePage(pageId: string): Promise<t.TDeletePageResponse> {
+  return request.delete(endpoints.page(pageId));
+}
+
 export function listProjects(params?: q.ProjectListParams): Promise<q.ProjectListResponse> {
   return request.get(endpoints.projects(params ?? {}));
 }

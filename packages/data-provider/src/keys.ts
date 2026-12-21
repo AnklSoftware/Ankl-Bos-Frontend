@@ -71,6 +71,8 @@ export enum QueryKeys {
   promptGroup = 'promptGroup',
   promptGroupContent = 'promptGroupContent',
   promptGroupRevisions = 'promptGroupRevisions',
+  pages = 'pages',
+  page = 'page',
   projects = 'projects',
   project = 'project',
   projectFiles = 'projectFiles',
