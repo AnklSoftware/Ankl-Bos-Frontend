@@ -304,6 +304,32 @@ describe('ArtifactTabs Mermaid editing', () => {
     expect(getByTestId('mermaid-renderer').getAttribute('data-instance')).toBe(initialInstance);
   });
 
+  it('previews HTML Artifacts in the sandboxed page frame, not Sandpack', () => {
+    const testGlobal = globalThis as typeof globalThis & {
+      artifactPreviewModuleEvaluations?: number;
+    };
+    mockCodeArtifactId = 'html-1';
+    mockCurrentCode = '<h1>Edited</h1>';
+
+    const { getByTitle } = renderArtifact(
+      {
+        id: 'html-1',
+        type: 'text/html',
+        title: 'Report',
+        content: '<h1>Hello</h1>',
+        lastUpdateTime: 1,
+      },
+      'preview',
+    );
+
+    const frame = getByTitle('Report');
+    expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
+    expect(frame.getAttribute('srcdoc')).toContain("default-src 'none'");
+    expect(frame.getAttribute('srcdoc')).toContain('<h1>Edited</h1>');
+    expect(mockUseGetStartupConfig).not.toHaveBeenCalled();
+    expect(testGlobal.artifactPreviewModuleEvaluations ?? 0).toBe(0);
+  });
+
   it('keeps non-Mermaid Artifacts on the startup-config and sandbox preview path', async () => {
     const testGlobal = globalThis as typeof globalThis & {
       artifactPreviewModuleEvaluations?: number;
@@ -311,9 +337,9 @@ describe('ArtifactTabs Mermaid editing', () => {
 
     renderArtifact(
       {
-        id: 'html-1',
-        type: 'text/html',
-        content: '<h1>Hello</h1>',
+        id: 'react-1',
+        type: 'application/vnd.react',
+        content: 'export default () => null;',
         lastUpdateTime: 1,
       },
       'preview',

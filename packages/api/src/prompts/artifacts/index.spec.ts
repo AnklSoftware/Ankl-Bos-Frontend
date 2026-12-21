@@ -1,5 +1,5 @@
 import { ArtifactModes, EModelEndpoint, artifactUIComponents } from 'librechat-data-provider';
-import { generateArtifactsPrompt } from './index';
+import { generateArtifactsPrompt, resolveArtifactsMode } from './index';
 
 const mountedComponents = new Set(Object.keys(artifactUIComponents));
 
@@ -74,5 +74,34 @@ describe('generateArtifactsPrompt', () => {
     expect(body).toContain('export default function');
     expect(body).not.toMatch(/^`{4,}|^:{3,}\s*$/m);
     expect(uiImports(body).every((name) => mountedComponents.has(name))).toBe(true);
+  });
+
+  it('teaches self-contained, sourced HTML dashboards without external requests', () => {
+    const section = defaultPrompt.slice(
+      defaultPrompt.indexOf('## HTML pages and dashboards'),
+      defaultPrompt.indexOf('## React components'),
+    );
+
+    expect(section).toContain('blocks the network');
+    expect(section).toContain('`<title>`');
+    expect(section).toContain('as-of date and source');
+    expect(section).toContain('KPI tiles');
+    expect(section).toContain('inline SVG charts');
+    expect(section).toContain('@media print');
+    expect(section).toContain('600px');
+    expect(section).toMatch(/Never invent/);
+    expect(defaultPrompt).not.toContain('cdnjs');
+  });
+});
+
+describe('resolveArtifactsMode', () => {
+  it.each([
+    ['an agent mode', ArtifactModes.SHADCNUI, 'default', ArtifactModes.SHADCNUI],
+    ['an explicit off', '', 'default', undefined],
+    ['an unset mode', undefined, 'default', ArtifactModes.DEFAULT],
+    ['an unset mode with the fallback off', undefined, 'off', undefined],
+    ['an unset mode without config', undefined, undefined, undefined],
+  ] as const)('resolves %s', (_label, value, fallback, expected) => {
+    expect(resolveArtifactsMode(value, fallback)).toBe(expected);
   });
 });

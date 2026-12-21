@@ -106,6 +106,12 @@ async function seedUser(userId: mongoose.Types.ObjectId) {
   await model('Transaction').insertOne({ user: userId, tokenType: 'prompt', rawAmount: -1 });
   await model('ToolFavorite').insertOne({ user: userId, itemType: 'tool', itemId: 'web' });
   await model('ChatProject').insertOne({ user, name: `project-${user}` });
+  await model('Page').insertOne({
+    pageId: `page-${user}`,
+    user,
+    title: 'Page',
+    html: '<p>page</p>',
+  });
   await model('AgentQueuedTurn').insertOne({ user: userId, conversationId: `convo-${user}` });
   await model('AgentQueuedTurnSequence').insertOne({
     user: userId,
@@ -212,6 +218,7 @@ describe('eraseUserData', () => {
     expect(await count('Transaction', { user: userId })).toBe(0);
     expect(await count('ToolFavorite', { user: userId })).toBe(0);
     expect(await count('ChatProject', { user })).toBe(0);
+    expect(await count('Page', { user })).toBe(0);
     expect(await count('AgentQueuedTurn', { user: userId })).toBe(0);
     expect(await count('AgentQueuedTurnSequence', { user: userId })).toBe(0);
     expect(await count('RefreshTokenBridge', { userId: user })).toBe(0);
@@ -223,6 +230,7 @@ describe('eraseUserData', () => {
     expect(await count('Conversation', { user: otherId.toString() })).toBe(1);
     expect(await count('ToolFavorite', { user: otherId })).toBe(1);
     expect(await count('ChatProject', { user: otherId.toString() })).toBe(1);
+    expect(await count('Page', { user: otherId.toString() })).toBe(1);
     expect(await count('AgentQueuedTurn', { user: otherId })).toBe(1);
     expect(await count('AgentQueuedTurnSequence', { user: otherId })).toBe(1);
     expect(await count('RefreshTokenBridge', { userId: otherId.toString() })).toBe(1);

@@ -129,6 +129,7 @@ jest.mock('~/models', () => ({
   removeUserFromAllGroups: jest.fn(),
   deleteAclEntries: jest.fn(),
   deleteUserChatProjects: jest.fn(),
+  deleteUserPages: jest.fn(),
   deleteUserToolFavorites: jest.fn(),
   deleteRefreshTokenBridges: jest.fn(),
   deleteAllAgentQueuedTurnsForUser: jest.fn(),

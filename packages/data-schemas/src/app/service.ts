@@ -2,6 +2,7 @@ import {
   AgentCapabilities,
   EModelEndpoint,
   chatProjectsConfigSchema,
+  pagesConfigSchema,
   configSchema,
   filtersConfigSchema,
   conversationListConfigSchema,
@@ -203,6 +204,7 @@ export const AppService = async (params?: {
   const emailChange = config.emailChange;
   const interfaceConfig = await loadDefaultInterface({ config, configDefaults });
   const projects = chatProjectsConfigSchema.parse(config.projects ?? {});
+  const pages = pagesConfigSchema.parse(config.pages ?? {});
   const turnstileConfig = loadTurnstileConfig(config, configDefaults);
   const speech = config.speech;
   const filters = loadFiltersConfig(config);
@@ -231,6 +233,7 @@ export const AppService = async (params?: {
     fileStrategy,
     fileListLimit: config.fileListLimit,
     projects,
+    pages,
     registration,
     emailChange,
     passkeys: config.passkeys,

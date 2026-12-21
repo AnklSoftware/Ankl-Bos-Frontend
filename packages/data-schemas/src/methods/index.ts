@@ -161,6 +161,8 @@ import {
   type ParentSubagentThreadRecord,
 } from './conversation';
 import { createChatProjectMethods, type ChatProjectMethods } from './chatProject';
+import { createPageMethods, type PageMethods } from './page';
+export type { CreatePageInput, UpdatePageInput } from './page';
 import { createConversationMetadataMethods } from './conversationMetadata';
 import type { ConversationMetadataMethods } from './conversationMetadata';
 export type {
@@ -360,6 +362,7 @@ export type AllMethods = PermissionPrincipalStorage &
   ConversationMethods &
   ConversationMetadataMethods &
   ChatProjectMethods &
+  PageMethods &
   TxMethods &
   TransactionMethods &
   SpendTokensMethods &
@@ -617,6 +620,7 @@ export function createMethods(
     ...conversationMethods,
     ...createConversationMetadataMethods(mongoose),
     ...createChatProjectMethods(mongoose),
+    ...createPageMethods(mongoose),
     /* Tier 3 */
     ...txMethods,
     ...transactionMethods,
@@ -702,6 +706,7 @@ export type {
   ConversationMethods,
   AgentEventActorReconciliationStorageMetrics,
   ChatProjectMethods,
+  PageMethods,
   TxMethods,
   TransactionMethods,
   SpendTokensMethods,

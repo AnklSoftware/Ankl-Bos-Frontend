@@ -47,6 +47,7 @@ type ErasureMethods = Pick<
   | 'deleteAclEntries'
   | 'deleteSchedulesByUser'
   | 'deleteUserChatProjects'
+  | 'deleteUserPages'
   | 'deleteUserToolFavorites'
   | 'cancelUserToolFavoriteDeletion'
   | 'deleteRefreshTokenBridges'
@@ -345,6 +346,7 @@ export async function eraseUserData(
   await checkpointDeletion.acknowledge();
 
   await deps.deleteUserChatProjects(userId);
+  await deps.deleteUserPages(userId);
   await deps.deleteMessages({ user: userId });
   await deps.deleteAllAgentQueuedTurnsForUser({ user: userObjectId });
   /** Before user keys: provider-stored files need the user's own assistants credentials. */

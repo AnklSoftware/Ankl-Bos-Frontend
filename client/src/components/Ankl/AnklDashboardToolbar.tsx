@@ -30,6 +30,7 @@ import { Download, Printer, LayoutGrid } from 'lucide-react';
 import type { UIResource } from 'librechat-data-provider';
 import type { TAskFunction } from '~/common';
 import { getInlineResourceHtml } from '~/utils/mcpApps';
+import { safeName } from './Page/document';
 import { useLocalize } from '~/hooks';
 
 /**
@@ -49,13 +50,7 @@ export function isAnklDashboard(resource: UIResource): boolean {
 
 /** A filesystem-safe base name derived from the resource, defaulting generically. */
 function downloadBaseName(resource: UIResource): string {
-  const raw = resource.name?.trim() || 'ankl-dashboard';
-  // Keep letters/digits/dash/underscore; collapse the rest to single dashes.
-  const safe = raw
-    .replace(/[^\w.-]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
-  return safe || 'ankl-dashboard';
+  return safeName(resource.name, 'ankl-dashboard');
 }
 
 interface AnklDashboardToolbarProps {

@@ -56,6 +56,15 @@ projects:
   # Characters of the project description shown in the workspace and sidebar (maximum 10000).
   maxDescriptionLength: 1000
 
+# Saved pages (ANKL Spaces): self-contained HTML documents the agent writes. Every field is
+# optional and defaults to the value shown.
+pages:
+  # UTF-8 bytes of HTML stored for one saved page (maximum 2621440).
+  maxHtmlBytes: 2097152
+  # Artifacts mode for agents that leave theirs unset, so they can write HTML pages:
+  # default, shadcnui, custom, or off. An agent's own setting, including off, still wins.
+  agentArtifacts: default
+
 # Tool-call previews: a long conversation's tool outputs, arguments and subagent transcripts
 # can run to megabytes, though their cards render collapsed. The web client asks for bounded
 # previews when it loads a conversation (the start and end of each long output, arguments

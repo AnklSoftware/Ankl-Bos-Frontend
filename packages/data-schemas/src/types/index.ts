@@ -11,6 +11,7 @@ export * from './openidRefreshFlight';
 export * from './resourceLock';
 export * from './convo';
 export * from './chatProject';
+export * from './page';
 export * from './session';
 export * from './passkey';
 export * from './balance';

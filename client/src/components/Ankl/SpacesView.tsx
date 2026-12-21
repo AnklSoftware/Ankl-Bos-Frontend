@@ -6,9 +6,12 @@
  * as-is in a sandboxed iframe; fixture mode draws clearly synthetic sample series. The
  * model never supplies numbers to a chart.
  *
- * `/spaces?space=<id>` opens that Space (Projects link here).
+ * Saved pages (self-contained HTML the agent wrote, `/api/pages`) are the
+ * primary content; BOS Spaces are listed below them.
+ *
+ * `/spaces?page=<id>` opens a page; `/spaces?space=<id>` opens a BOS Space
+ * (Projects link here), even when it isn't in the viewer's own list.
  */
-import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { LayoutGrid, BarChart3, BookOpen, Info, Loader2, AlertTriangle } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -17,22 +20,14 @@ import type { Space, Widget } from './fixtures/spaces';
 import { ANKL_LIVE, getSpaces, renderSpace, useAsync } from './api/anklClient';
 import { MOCK_SPACES, mockSeries } from './fixtures/spaces';
 import { displayWidgets } from './fixtures/steps';
+import { usePagesQuery } from '~/data-provider';
 import AddToProject from './AddToProject';
 import { useLocalize } from '~/hooks';
+import { formatDate } from './date';
+import List from './Page/List';
+import Pane from './Page/Pane';
 
 type Localize = ReturnType<typeof useLocalize>;
-
-function formatDate(iso: string): string {
-  try {
-    return new Date(iso).toLocaleDateString(undefined, {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    });
-  } catch {
-    return iso;
-  }
-}
 
 function widgetIcon(widget: Widget): LucideIcon {
   return widget.type === 'query_chart' ? BarChart3 : BookOpen;
@@ -198,48 +193,6 @@ function SpaceCard({
   );
 }
 
-/** Shared page chrome around the Spaces master/detail layout. */
-function SpacesShell({
-  list,
-  detail,
-  footer,
-}: {
-  list: ReactNode;
-  detail: ReactNode;
-  footer: string;
-}) {
-  const localize = useLocalize();
-  return (
-    <div className="bg-surface-primary text-text-primary flex h-full w-full min-w-0 flex-col overflow-y-auto p-6">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-        <header className="flex items-start gap-4">
-          <div className="text-brand-purple bg-surface-secondary border-border-medium flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border">
-            <LayoutGrid className="h-6 w-6" aria-hidden="true" />
-          </div>
-          <div className="flex flex-col gap-1">
-            <h1 className="text-2xl font-semibold">{localize('com_ankl_nav_spaces')}</h1>
-            <p className="text-text-secondary text-sm leading-relaxed">
-              {localize('com_ankl_spaces_subtitle')}
-            </p>
-          </div>
-        </header>
-
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
-          <div className="flex flex-col gap-3" aria-label={localize('com_ankl_spaces_saved')}>
-            {list}
-          </div>
-
-          <div className="border-border-medium bg-surface-secondary flex min-h-[20rem] flex-col gap-5 rounded-2xl border p-6">
-            {detail}
-          </div>
-        </div>
-
-        <p className="text-text-tertiary text-xs">{footer}</p>
-      </div>
-    </div>
-  );
-}
-
 /** Centered status block (loading / error / empty) for the detail or list panes. */
 function StatusBlock({
   icon: Icon,
@@ -296,40 +249,6 @@ function DetailHeader({
   );
 }
 
-/** Fixture-backed Spaces view — the CSS-bar placeholder, unchanged behavior. */
-function SpacesViewFixture() {
-  const localize = useLocalize();
-  const [selectedId, setSelectedId] = useState<string | null>(MOCK_SPACES[0]?.id ?? null);
-  const selected = MOCK_SPACES.find((s) => s.id === selectedId) ?? null;
-  const selectedWidget = selected ? (displayWidgets(selected)[0] ?? null) : null;
-
-  return (
-    <SpacesShell
-      footer={localize('com_ankl_spaces_footer_preview')}
-      list={MOCK_SPACES.map((space) => (
-        <SpaceCard
-          key={space.id}
-          space={space}
-          selected={space.id === selectedId}
-          onSelect={() => setSelectedId(space.id)}
-        />
-      ))}
-      detail={
-        selected && selectedWidget ? (
-          <>
-            <DetailHeader space={selected} widget={selectedWidget} />
-            <WidgetRenderer widget={selectedWidget} />
-          </>
-        ) : (
-          <Placeholder>
-            {localize(selected ? 'com_ankl_spaces_no_content' : 'com_ankl_spaces_select')}
-          </Placeholder>
-        )
-      }
-    />
-  );
-}
-
 /**
  * Live detail pane: re-runs the selected Space on the server and renders the
  * returned chart `html` as-is in a sandboxed iframe. React never parses or
@@ -380,81 +299,219 @@ function LiveSpaceDetail({ space }: { space: Space }) {
   );
 }
 
-/** Live Spaces view — list + detail loaded from the BFF. */
-function SpacesViewLive() {
+/** Fixture detail pane: the CSS-bar placeholder drawn from sample series. */
+function FixtureSpaceDetail({ space }: { space: Space }) {
+  const localize = useLocalize();
+  const widget = displayWidgets(space)[0] ?? null;
+  if (!widget) {
+    return <Placeholder>{localize('com_ankl_spaces_no_content')}</Placeholder>;
+  }
+  return (
+    <>
+      <DetailHeader space={space} widget={widget} />
+      <WidgetRenderer widget={widget} />
+    </>
+  );
+}
+
+/**
+ * A `?space=<id>` that isn't in the viewer's own list (e.g. shared through a
+ * project): render it by id anyway and let BOS authorize the viewer.
+ */
+function UnlistedSpaceDetail({ id }: { id: string }) {
+  const localize = useLocalize();
+  const { data, loading, error } = useAsync(() => renderSpace(id, ''), [id]);
+
+  return (
+    <>
+      <div className="border-border-medium flex flex-wrap items-center justify-between gap-2 border-b pb-4">
+        <h2 className="text-lg font-semibold">{id}</h2>
+        <AddToProject spaceId={id} name={id} />
+      </div>
+      {loading && (
+        <StatusBlock icon={Loader2} spinning>
+          {localize('com_ankl_spaces_rerunning')}
+        </StatusBlock>
+      )}
+      {!loading && error && (
+        <StatusBlock icon={AlertTriangle}>{localize('com_ankl_spaces_render_error')}</StatusBlock>
+      )}
+      {!loading && !error && data && (
+        <iframe
+          sandbox=""
+          srcDoc={data.html}
+          title={localize('com_ankl_spaces_chart_title', { name: id })}
+          className="border-border-medium bg-surface-primary h-80 w-full rounded-lg border"
+        />
+      )}
+    </>
+  );
+}
+
+const loadSpaces = (): Promise<Space[]> => (ANKL_LIVE ? getSpaces() : Promise.resolve(MOCK_SPACES));
+
+type Selection =
+  | { kind: 'page'; id: string }
+  | { kind: 'space'; space: Space }
+  | { kind: 'unlisted'; id: string }
+  | { kind: 'loading' }
+  | null;
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  const id = `spaces-section-${title.replace(/\W+/g, '-').toLowerCase()}`;
+  return (
+    <section className="flex flex-col gap-3" aria-labelledby={id}>
+      <h2 id={id} className="text-text-secondary text-xs font-semibold tracking-wide uppercase">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+/**
+ * Spaces: saved pages (self-contained HTML the agent wrote) on the left, the
+ * selected one rendered full height on the right. BOS live Spaces sit below
+ * the pages as a secondary section. `?page=<id>` or `?space=<id>` selects.
+ */
+export default function SpacesView() {
   const localize = useLocalize();
   const [params, setParams] = useSearchParams();
-  const { data, loading, error } = useAsync(getSpaces, []);
-  const spaces = data ?? [];
-  const selectedId = params.get('space');
-  const selected = spaces.find((s) => s.id === selectedId) ?? spaces[0] ?? null;
-  const footer = localize('com_ankl_spaces_footer_live');
+  const pageId = params.get('page');
+  const spaceId = params.get('space');
+  const pages = usePagesQuery();
+  const bos = useAsync(loadSpaces, []);
+  const spaces = bos.data ?? [];
+  const firstPage = pages.data?.pages[0]?.pageId;
 
-  const select = (id: string) =>
+  const select = (key: 'page' | 'space' | null, id?: string) =>
     setParams(
       (current) => {
         const next = new URLSearchParams(current);
-        next.set('space', id);
+        next.delete('page');
+        next.delete('space');
+        if (key && id) {
+          next.set(key, id);
+        }
         return next;
       },
       { replace: true },
     );
 
-  if (loading) {
-    const status = (
+  let selection: Selection = null;
+  if (pageId) {
+    selection = { kind: 'page', id: pageId };
+  } else if (spaceId) {
+    const space = spaces.find((s) => s.id === spaceId);
+    if (space) {
+      selection = { kind: 'space', space };
+    } else if (bos.loading) {
+      selection = { kind: 'loading' };
+    } else if (ANKL_LIVE) {
+      selection = { kind: 'unlisted', id: spaceId };
+    }
+  } else if (firstPage) {
+    selection = { kind: 'page', id: firstPage };
+  } else if (pages.isLoading) {
+    selection = { kind: 'loading' };
+  } else if (spaces[0]) {
+    selection = { kind: 'space', space: spaces[0] };
+  }
+
+  const selectedPage = selection?.kind === 'page' ? selection.id : null;
+  const selectedSpace = selection?.kind === 'space' ? selection.space.id : null;
+
+  let bosList: ReactNode;
+  if (bos.loading) {
+    bosList = (
       <StatusBlock icon={Loader2} spinning>
         {localize('com_ankl_spaces_loading')}
       </StatusBlock>
     );
-    return <SpacesShell footer={footer} list={status} detail={status} />;
+  } else if (bos.error) {
+    bosList = (
+      <StatusBlock icon={AlertTriangle}>{localize('com_ankl_spaces_load_error')}</StatusBlock>
+    );
+  } else if (spaces.length === 0) {
+    bosList = <StatusBlock icon={LayoutGrid}>{localize('com_ankl_spaces_empty')}</StatusBlock>;
+  } else {
+    bosList = spaces.map((space) => (
+      <SpaceCard
+        key={space.id}
+        space={space}
+        selected={space.id === selectedSpace}
+        onSelect={() => select('space', space.id)}
+      />
+    ));
   }
 
-  if (error) {
-    return (
-      <SpacesShell
-        footer={footer}
-        list={
-          <StatusBlock icon={AlertTriangle}>{localize('com_ankl_spaces_load_error')}</StatusBlock>
-        }
-        detail={
-          <StatusBlock icon={AlertTriangle}>{localize('com_ankl_spaces_load_error')}</StatusBlock>
-        }
-      />
+  let pane: ReactNode;
+  if (selection?.kind === 'page') {
+    pane = <Pane key={selection.id} pageId={selection.id} onClose={() => select(null)} />;
+  } else if (selection?.kind === 'loading') {
+    pane = (
+      <StatusBlock icon={Loader2} spinning>
+        {localize('com_ankl_spaces_loading')}
+      </StatusBlock>
     );
-  }
-
-  if (spaces.length === 0) {
-    return (
-      <SpacesShell
-        footer={footer}
-        list={<StatusBlock icon={LayoutGrid}>{localize('com_ankl_spaces_empty')}</StatusBlock>}
-        detail={<Placeholder>{localize('com_ankl_spaces_empty_hint')}</Placeholder>}
-      />
+  } else if (selection) {
+    pane = (
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-6">
+        {selection.kind === 'unlisted' && <UnlistedSpaceDetail id={selection.id} />}
+        {selection.kind === 'space' &&
+          (ANKL_LIVE ? (
+            <LiveSpaceDetail space={selection.space} />
+          ) : (
+            <FixtureSpaceDetail space={selection.space} />
+          ))}
+      </div>
     );
+  } else {
+    pane = <Placeholder>{localize('com_ankl_page_select')}</Placeholder>;
   }
 
   return (
-    <SpacesShell
-      footer={footer}
-      list={spaces.map((space) => (
-        <SpaceCard
-          key={space.id}
-          space={space}
-          selected={space.id === (selected?.id ?? null)}
-          onSelect={() => select(space.id)}
-        />
-      ))}
-      detail={
-        selected ? (
-          <LiveSpaceDetail space={selected} />
-        ) : (
-          <Placeholder>{localize('com_ankl_spaces_select')}</Placeholder>
-        )
-      }
-    />
-  );
-}
+    <div className="bg-surface-primary text-text-primary grid h-full w-full min-w-0 grid-cols-1 overflow-y-auto lg:grid-cols-2 lg:overflow-hidden">
+      <div className="flex min-h-0 flex-col gap-6 p-6 lg:overflow-y-auto">
+        <header className="flex items-start gap-4">
+          <div className="text-brand-purple bg-surface-secondary border-border-medium flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border">
+            <LayoutGrid className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <h1 className="text-2xl font-semibold">{localize('com_ankl_nav_spaces')}</h1>
+            <p className="text-text-secondary text-sm leading-relaxed">
+              {localize('com_ankl_page_subtitle')}
+            </p>
+          </div>
+        </header>
 
-export default function SpacesView() {
-  return ANKL_LIVE ? <SpacesViewLive /> : <SpacesViewFixture />;
+        <Section title={localize('com_ankl_page_heading')}>
+          <List
+            selected={selectedPage}
+            onSelect={(id) => select('page', id)}
+            onDeleted={(id) => {
+              if (id === selectedPage) {
+                select(null);
+              }
+            }}
+          />
+        </Section>
+
+        <Section title={localize('com_ankl_spaces_live_heading')}>
+          <p className="text-text-tertiary text-xs">{localize('com_ankl_spaces_subtitle')}</p>
+          {bosList}
+          <p className="text-text-tertiary text-xs">
+            {localize(ANKL_LIVE ? 'com_ankl_spaces_footer_live' : 'com_ankl_spaces_footer_preview')}
+          </p>
+        </Section>
+      </div>
+
+      <section
+        aria-label={localize('com_ankl_page_pane')}
+        className="border-border-medium bg-surface-secondary flex min-h-[80vh] flex-col border-t lg:h-full lg:min-h-0 lg:border-t-0 lg:border-l"
+      >
+        {pane}
+      </section>
+    </div>
+  );
 }

@@ -7,6 +7,7 @@ import type {
   TCustomConfig,
   TCredentialsConfig,
   TChatProjectsConfig,
+  TPagesConfig,
   TMemoryConfig,
   EModelEndpoint,
   TVertexAIConfig,
@@ -102,6 +103,8 @@ export interface AppConfig {
   cloudfront?: CloudFrontConfig;
   /** Chat Projects limits resolved from the deployment configuration */
   projects?: TChatProjectsConfig;
+  /** Saved HTML page limits and the agents' fallback artifacts mode */
+  pages?: TPagesConfig;
   /** Registration configurations */
   registration?: TCustomConfig['registration'];
   /** Changing the registered email address */

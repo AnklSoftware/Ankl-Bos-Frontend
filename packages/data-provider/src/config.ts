@@ -13,6 +13,8 @@ import {
   MAX_CHAT_PROJECT_DESCRIPTION_LENGTH_CEILING,
   MAX_CHAT_PROJECT_INSTRUCTIONS_LENGTH_CEILING,
   DEFAULT_MAX_RETAINED_TOOL_COUNT_CHARS,
+  MAX_PAGE_HTML_BYTES,
+  MAX_PAGE_HTML_BYTES_CEILING,
 } from './limits';
 import {
   filtersConfigSchema,
@@ -101,6 +103,9 @@ export {
   MAX_CHAT_PROJECT_SPACES_CEILING,
   MAX_CHAT_PROJECT_DESCRIPTION_LENGTH_CEILING,
   MAX_CHAT_PROJECT_INSTRUCTIONS_LENGTH_CEILING,
+  MAX_PAGE_TITLE_LENGTH,
+  MAX_PAGE_HTML_BYTES,
+  MAX_PAGE_HTML_BYTES_CEILING,
 } from './limits';
 
 /** Legacy mark-unread writers remove this catch-up watermark too. */
@@ -4819,6 +4824,28 @@ export const chatProjectsConfigSchema = z
 
 export type TChatProjectsConfig = z.infer<typeof chatProjectsConfigSchema>;
 
+/** Artifacts modes an agent may fall back to, plus `off` to apply none. */
+export const pageArtifactsModes = ['default', 'shadcnui', 'custom', 'off'] as const;
+
+export const pagesConfigSchema = z
+  .object({
+    /** Maximum UTF-8 bytes of HTML stored for one saved page. Defaults to 2 MB. */
+    maxHtmlBytes: z
+      .number()
+      .int()
+      .positive()
+      .max(MAX_PAGE_HTML_BYTES_CEILING)
+      .optional()
+      .default(MAX_PAGE_HTML_BYTES),
+    /** Artifacts mode for agents that leave theirs unset, so they can write HTML pages.
+     *  An agent's own value, including an explicit off, still wins. Defaults to `default`. */
+    agentArtifacts: z.enum(pageArtifactsModes).optional().default('default'),
+  })
+  .strict()
+  .prefault({});
+
+export type TPagesConfig = z.infer<typeof pagesConfigSchema>;
+
 /** Maximum CAS attempts per ACL document, including the initial attempt. */
 export const permissionWriteAttemptsSchema = z.number().int().min(1).max(100).default(3);
 
@@ -4937,6 +4964,7 @@ export const configSchema = z.object({
     .strict()
     .optional(),
   projects: chatProjectsConfigSchema,
+  pages: pagesConfigSchema,
   ocr: ocrSchema.optional(),
   webSearch: webSearchSchema.optional(),
   githubCompare: z

@@ -34,6 +34,12 @@ export const MAX_CHAT_PROJECT_DESCRIPTION_LENGTH_CEILING = 10000;
 export const MAX_CHAT_PROJECT_INSTRUCTIONS_LENGTH_CEILING = 200000;
 export const MAX_CHAT_PROJECT_FILES_CEILING = 500;
 
+/** Saved HTML page limits. The title cap is fixed; the HTML byte cap is `pages.maxHtmlBytes`. */
+export const MAX_PAGE_TITLE_LENGTH = 200;
+export const MAX_PAGE_HTML_BYTES = 2 * 1024 * 1024;
+/** Stays under the server's 3 MB JSON body limit, which would refuse a larger page first. */
+export const MAX_PAGE_HTML_BYTES_CEILING = 2.5 * 1024 * 1024;
+
 /** Mirrors the bounded graph-child member limit in `@librechat/agents`. */
 export const MAX_GRAPH_SUBAGENT_MEMBERS = 32;
 

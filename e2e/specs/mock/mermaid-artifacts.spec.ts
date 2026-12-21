@@ -83,7 +83,7 @@ test.describe('Mermaid Artifact resource boundary', () => {
     expect(await unexpectedRequest).toBeNull();
   });
 
-  test('keeps HTML Artifacts on the lazy Sandpack path', async ({ page }) => {
+  test('previews HTML Artifacts in a sandboxed frame without Sandpack', async ({ page }) => {
     await page.goto(NEW_CHAT_PATH, { timeout: 10000 });
     await selectMockEndpoint(page, MOCK_ENDPOINTS[0]);
 
@@ -96,11 +96,18 @@ test.describe('Mermaid Artifact resource boundary', () => {
     });
     await expect(artifactButton).toBeVisible();
 
-    const sandpackRequest = page.waitForRequest(isSandboxResourceRequest, { timeout: 10000 });
+    const unexpectedRequest = page
+      .waitForRequest(isSandboxResourceRequest, { timeout: 3000 })
+      .then((request) => request.url())
+      .catch(() => null);
     await artifactButton.click();
 
-    await expect(page.getByRole('region', { name: 'E2E HTML Artifact' })).toBeVisible();
-    expect((await sandpackRequest).resourceType()).toBe('script');
+    const panel = page.getByRole('region', { name: 'E2E HTML Artifact' });
+    await expect(panel).toBeVisible();
+    await expect(
+      panel.frameLocator('iframe').getByRole('heading', { name: 'HTML sandbox fixture' }),
+    ).toBeVisible();
+    expect(await unexpectedRequest).toBeNull();
   });
 
   test('exports a Mermaid Artifact as valid SVG and PNG files', async ({ page }) => {
