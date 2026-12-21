@@ -14,7 +14,7 @@ const restoreArtifactsLabel = 'Restore artifacts';
 
 const primaryArtifact: Artifact = {
   id: 'artifact-1',
-  type: 'text/html',
+  type: 'application/vnd.react',
   title: 'Preview',
   lastUpdateTime: 0,
 };

@@ -36,6 +36,7 @@ import DownloadArtifact from './DownloadArtifact';
 import ArtifactVersion from './ArtifactVersion';
 import MermaidExport from './Mermaid/Export';
 import ArtifactTabs from './ArtifactTabs';
+import SaveAsSpace from './SaveAsSpace';
 import { cn, logger } from '~/utils';
 import store from '~/store';
 
@@ -48,7 +49,7 @@ export default function Artifacts() {
   const { isSharedConvo } = useShareContext();
   /* A deployment can keep the docked pane: the host resolves
    * `interface.artifactUndocking` and passes the answer in. */
-  const { canUndock } = useArtifactsContext();
+  const { canUndock, conversationId } = useArtifactsContext();
   const [detached, setDetached] = useAtom(undockedArtifacts);
   const [paneFocusRequest, setPaneFocusRequest] = useAtom(artifactsPaneFocusRequest);
   const isUndocked = detached != null;
@@ -193,6 +194,10 @@ export default function Artifacts() {
       : null;
   const isMermaidArtifact =
     normalizeArtifactType(currentArtifact?.type ?? '') === TOOL_ARTIFACT_TYPES.MERMAID;
+  /* [ANKL] HTML artifacts are pages: previewed in our own frame (nothing to
+   * refresh) and offered as a downloadable page or a saved Space. */
+  const isHtmlArtifact =
+    normalizeArtifactType(currentArtifact?.type ?? '') === TOOL_ARTIFACT_TYPES.HTML;
 
   const closeArtifacts = useCallback(() => {
     if (isMobile) {
@@ -556,7 +561,7 @@ export default function Artifacts() {
               {/* Refresh drives the Sandpack preview client; the Mermaid
                   renderer has no such client and offers its own retry, so the
                   action would spin over an unchanged diagram. */}
-              {displayedTab === 'preview' && !isMermaidArtifact && (
+              {displayedTab === 'preview' && !isMermaidArtifact && !isHtmlArtifact && (
                 <Button
                   size="icon"
                   variant="ghost"
@@ -617,13 +622,17 @@ export default function Artifacts() {
               {/* Mermaid diagrams route every download through the export
                   menu — SVG, PNG and the source — so the generic button does
                   not sit beside it offering a fourth, unlabelled option. */}
-              {isMermaidArtifact ? (
+              {isMermaidArtifact && (
                 <MermaidExport
                   artifact={currentArtifact}
                   exportData={mermaidExportData}
                   portalElement={overlayPortal}
                 />
-              ) : (
+              )}
+              {isHtmlArtifact && !isSharedConvo && (
+                <SaveAsSpace artifact={currentArtifact} conversationId={conversationId} />
+              )}
+              {!isMermaidArtifact && !(isHtmlArtifact && !isSharedConvo) && (
                 <DownloadArtifact artifact={currentArtifact} />
               )}
               {/* A capability that turns off while the pane is out there must

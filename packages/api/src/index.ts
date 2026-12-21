@@ -97,6 +97,8 @@ export * from './actions';
 export * from './prompts';
 /* Projects */
 export * from './projects';
+/* Pages */
+export * from './pages';
 /* Conversations */
 export * from './conversations';
 /* Messages */

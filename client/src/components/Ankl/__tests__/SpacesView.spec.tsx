@@ -22,9 +22,22 @@ jest.mock('../api/anklClient', () => ({
   getSpaces: () => mockGetSpaces(),
   renderSpace: (...args: unknown[]) => mockRender(...args),
 }));
+let mockParams = new URLSearchParams();
+let mockPages: { data?: unknown; isLoading: boolean } = {
+  data: { pages: [] },
+  isLoading: false,
+};
+
 jest.mock('../AddToProject', () => () => null);
+jest.mock('../Page/List', () => () => null);
+jest.mock('../Page/Pane', () => ({ pageId }: { pageId: string }) => (
+  <div data-testid="page-pane">{pageId}</div>
+));
+jest.mock('~/data-provider', () => ({
+  usePagesQuery: () => mockPages,
+}));
 jest.mock('react-router-dom', () => ({
-  useSearchParams: () => [new URLSearchParams(), jest.fn()],
+  useSearchParams: () => [mockParams, jest.fn()],
 }));
 jest.mock('~/hooks', () => ({
   useLocalize: () => (key: string) => key,
@@ -55,6 +68,8 @@ describe('displayWidgets', () => {
 
 describe('SpacesView (live)', () => {
   beforeEach(() => {
+    mockParams = new URLSearchParams();
+    mockPages = { data: { pages: [] }, isLoading: false };
     mockRender.mockReset().mockResolvedValue({ html: '<b>chart</b>' });
   });
 
@@ -70,5 +85,32 @@ describe('SpacesView (live)', () => {
     render(<SpacesView />);
     expect(await screen.findByText('com_ankl_spaces_no_content')).toBeTruthy();
     expect(mockRender).not.toHaveBeenCalled();
+  });
+
+  it('renders a ?space id missing from the viewer list instead of the first Space', async () => {
+    mockParams = new URLSearchParams('space=shared-1');
+    mockGetSpaces.mockResolvedValue([composed]);
+    render(<SpacesView />);
+    expect(await screen.findByTitle('com_ankl_spaces_chart_title')).toBeTruthy();
+    expect(mockRender).toHaveBeenCalledWith('shared-1', '');
+    expect(mockRender).not.toHaveBeenCalledWith('s1', expect.anything());
+  });
+
+  it('opens the ?page deep link in the pane', async () => {
+    mockParams = new URLSearchParams('page=p9');
+    mockGetSpaces.mockResolvedValue([composed]);
+    render(<SpacesView />);
+    expect((await screen.findByTestId('page-pane')).textContent).toBe('p9');
+    expect(mockRender).not.toHaveBeenCalled();
+  });
+
+  it('opens the first saved page when nothing is selected', async () => {
+    mockPages = {
+      data: { pages: [{ pageId: 'p1', title: 'A', createdAt: '', updatedAt: '' }] },
+      isLoading: false,
+    };
+    mockGetSpaces.mockResolvedValue([composed]);
+    render(<SpacesView />);
+    expect((await screen.findByTestId('page-pane')).textContent).toBe('p1');
   });
 });

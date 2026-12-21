@@ -130,6 +130,7 @@ import { createConfiguredContentInspector, inspectContent } from '../protection/
 import { assertAgentAttachmentLimits, isModelBoundAttachmentFile } from './attachments';
 import { narrowScheduledMCPTools } from '~/schedules/authorization/execution';
 import { assertModelBoundContent } from '../middleware/modelBoundContent';
+import { generateArtifactsPrompt, resolveArtifactsMode } from '~/prompts';
 import { resolveAttachedWorkspaceReadFileLines } from '~/code/workspace';
 import { isValidInstructionsPromptLink } from './instructions/linked';
 import { PARTIAL_RESOLVED_CONVERSATION } from './conversationSymbols';
@@ -153,7 +154,6 @@ import { admitCurrentFileBudget } from './files/budget';
 import { allowsFileResource } from '~/files/consumers';
 import { applyDeferredToolLoading } from './deferral';
 import { applyTurnDelivery } from './files/delivery';
-import { generateArtifactsPrompt } from '~/prompts';
 import { getAgentInferencePolicy } from './input';
 import { getProviderConfig } from '~/endpoints';
 import { primeResources } from './resources';
@@ -2699,10 +2699,11 @@ export async function initializeAgent(
       .join('\n\n');
   }
 
-  if (typeof agent.artifacts === 'string' && agent.artifacts !== '') {
+  const artifacts = resolveArtifactsMode(agent.artifacts, appConfig?.pages?.agentArtifacts);
+  if (artifacts) {
     const artifactsPromptResult = generateArtifactsPrompt({
       endpoint: agent.provider,
-      artifacts: agent.artifacts as never,
+      artifacts,
     });
     appendAdditionalInstructions(agent, artifactsPromptResult);
   }

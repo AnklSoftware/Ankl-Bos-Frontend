@@ -5,11 +5,12 @@ import type { SandpackPreviewRef } from '@codesandbox/sandpack-react/unstyled';
 import type { editor } from 'monaco-editor';
 import type { ProcessedMermaidSvg } from '~/utils/diagram/export';
 import { MermaidRenderer } from '~/components/Messages/Content/Mermaid/Mermaid';
+import { normalizeArtifactType, TOOL_ARTIFACT_TYPES } from '~/utils/artifacts';
 import { MERMAID_ARTIFACT_TYPE, type Artifact } from '~/common/artifacts';
 import { useArtifactCode } from '~/Providers/EditorContext';
-import { normalizeArtifactType } from '~/utils/artifacts';
 import { ArtifactCodeEditor } from './ArtifactCodeEditor';
 import { lazyWithRecovery } from '~/lib/assets/lazy';
+import Frame from '~/components/Ankl/Page/Frame';
 import { useLocalize } from '~/hooks';
 
 const SandboxArtifactTabs = lazyWithRecovery(() => import('./SandboxArtifactTabs'));
@@ -85,8 +86,43 @@ function MermaidArtifactTabs({
   );
 }
 
+/**
+ * [ANKL] HTML artifacts are pages (Spaces): the preview is the same sandboxed,
+ * network-blocked frame the Spaces view uses, not the Sandpack bundler.
+ */
+function HtmlArtifactTabs({ artifact, isSharedConvo }: Omit<ArtifactTabsProps, 'previewRef'>) {
+  const editedCode = useArtifactCode(artifact.id);
+  const monacoRef = useRef<editor.IStandaloneCodeEditor | null>(null);
+  const content = editedCode || (artifact.content ?? '');
+
+  return (
+    <div className="flex h-full w-full flex-col">
+      <Tabs.Content
+        value="code"
+        id="artifacts-code"
+        className="h-full w-full grow overflow-auto"
+        tabIndex={-1}
+      >
+        <ArtifactCodeEditor
+          artifact={artifact}
+          monacoRef={monacoRef}
+          readOnly={isSharedConvo === true}
+        />
+      </Tabs.Content>
+
+      <Tabs.Content value="preview" className="h-full w-full grow overflow-hidden" tabIndex={-1}>
+        <Frame html={content} title={artifact.title ?? ''} />
+      </Tabs.Content>
+    </div>
+  );
+}
+
 export default function ArtifactTabs(props: ArtifactTabsProps) {
-  if (normalizeArtifactType(props.artifact.type ?? '') === MERMAID_ARTIFACT_TYPE) {
+  const type = normalizeArtifactType(props.artifact.type ?? '');
+  if (type === TOOL_ARTIFACT_TYPES.HTML) {
+    return <HtmlArtifactTabs artifact={props.artifact} isSharedConvo={props.isSharedConvo} />;
+  }
+  if (type === MERMAID_ARTIFACT_TYPE) {
     return (
       <MermaidArtifactTabs
         artifact={props.artifact}

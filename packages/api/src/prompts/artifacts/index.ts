@@ -1,4 +1,5 @@
 import { EModelEndpoint, ArtifactModes, artifactUIComponents } from 'librechat-data-provider';
+import type { TPagesConfig } from 'librechat-data-provider';
 import { generateShadcnPrompt } from './generate';
 import { components } from './components';
 
@@ -23,13 +24,20 @@ complete content
 
 ## Types
 Use exactly one of these types. Other code (scripts, JSON, CSS, backend or project files) belongs in a regular code block.
-- \`text/html\`: one self-contained HTML page with inline CSS and JS. Load external scripts only from https://cdnjs.cloudflare.com.
+- \`text/html\`: one self-contained HTML page with inline CSS, JS, and SVG; see below.
 - \`application/vnd.react\`: one React component file; see below.
 - \`image/svg+xml\`: one \`<svg>\` element with a \`viewBox\` so it scales to the panel.
 - \`application/vnd.mermaid\`: Mermaid diagram source only.
 - \`text/markdown\`: a Markdown document. Raw HTML, math, and Mermaid are not rendered in it.
 
 Draw placeholder images with inline SVG or CSS instead of placeholder-service URLs, which don't return images.
+
+## HTML pages and dashboards
+A \`text/html\` artifact is a page the user saves, downloads, and shares, often a business dashboard or report.
+- Write one complete document. The frame blocks the network: no external scripts, stylesheets, fonts, or images by URL; use system fonts, inline CSS, inline JS, and inline SVG charts.
+- Put the same clear title in \`<title>\` and an \`<h1>\`, then an as-of date and source line.
+- Lead with KPI tiles, then tables and charts. Lay it out to read well at about 600px wide (the panel is half the screen) and at full width, and to print cleanly (\`@media print\`).
+- Every number must come from tool results or data in this conversation. Never invent or estimate figures to fill a layout; when data is missing, say so on the page.
 
 ## React components
 - Default-export a component that renders without props (give every prop a default). Style it with Tailwind classes.
@@ -53,6 +61,20 @@ export default function Counter() {
 }
 \`\`\`\`
 :::`;
+
+/**
+ * The artifacts mode an agent runs with. The agent's own mode wins and an empty string is an
+ * explicit off; only an unset value takes the configured fallback (`pages.agentArtifacts`).
+ */
+export function resolveArtifactsMode(
+  value: unknown,
+  fallback?: TPagesConfig['agentArtifacts'],
+): ArtifactModes | undefined {
+  if (typeof value === 'string') {
+    return value ? (value as ArtifactModes) : undefined;
+  }
+  return fallback && fallback !== 'off' ? (fallback as ArtifactModes) : undefined;
+}
 
 /**
  * Generates the artifacts prompt for an artifact mode.

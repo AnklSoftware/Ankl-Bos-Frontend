@@ -186,6 +186,9 @@ export async function loadEphemeralAgent(
   const artifacts = resolveSpecArtifacts(ephemeralAgent?.artifacts, modelSpec?.artifacts);
   if (artifacts != null) {
     result.artifacts = artifacts;
+  } else if (ephemeralAgent?.artifacts === '' || modelSpec?.artifacts === false) {
+    /** An explicit off stays off; only an unset mode takes `pages.agentArtifacts`. */
+    result.artifacts = '';
   }
   if (modelSpec?.subagents) {
     result.subagents = modelSpec.subagents;

@@ -78,6 +78,11 @@ jest.mock('./DownloadArtifact', () => ({
   default: () => <div data-testid="download-artifact" />,
 }));
 
+jest.mock('./SaveAsSpace', () => ({
+  __esModule: true,
+  default: () => <div data-testid="save-as-space" />,
+}));
+
 jest.mock('./Mermaid/Export', () => ({
   __esModule: true,
   default: () => <div data-testid="mermaid-export" />,
@@ -217,13 +222,13 @@ describe('Artifacts panel accessibility', () => {
       setActiveTab: jest.fn(),
       currentIndex: 0,
       currentArtifact: {
-        id: 'html-artifact-1',
-        type: 'text/html',
+        id: 'react-artifact-1',
+        type: 'application/vnd.react',
         title: 'Page',
-        content: '<h1>Hi</h1>',
+        content: 'export default () => null;',
         lastUpdateTime: 1,
       },
-      orderedArtifactIds: ['html-artifact-1'],
+      orderedArtifactIds: ['react-artifact-1'],
       setCurrentArtifactId: jest.fn(),
     });
 
@@ -239,6 +244,32 @@ describe('Artifacts panel accessibility', () => {
   });
 
   it('keeps the refresh action for sandboxed previews', async () => {
+    mockUseArtifacts.mockReturnValue({
+      activeTab: 'preview',
+      setActiveTab: jest.fn(),
+      currentIndex: 0,
+      currentArtifact: {
+        id: 'react-artifact-1',
+        type: 'application/vnd.react',
+        title: 'Page',
+        content: 'export default () => null;',
+        lastUpdateTime: 1,
+      },
+      orderedArtifactIds: ['react-artifact-1'],
+      setCurrentArtifactId: jest.fn(),
+    });
+
+    render(
+      <RecoilRoot>
+        <Artifacts />
+      </RecoilRoot>,
+    );
+
+    await screen.findByRole('region', { name: 'Page' });
+    expect(screen.getByRole('button', { name: 'com_ui_refresh' })).toBeInTheDocument();
+  });
+
+  it('offers Save as Space and drops Sandpack refresh for HTML pages', async () => {
     mockUseArtifacts.mockReturnValue({
       activeTab: 'preview',
       setActiveTab: jest.fn(),
@@ -261,7 +292,9 @@ describe('Artifacts panel accessibility', () => {
     );
 
     await screen.findByRole('region', { name: 'Page' });
-    expect(screen.getByRole('button', { name: 'com_ui_refresh' })).toBeInTheDocument();
+    expect(screen.getByTestId('save-as-space')).toBeInTheDocument();
+    expect(screen.queryByTestId('download-artifact')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'com_ui_refresh' })).not.toBeInTheDocument();
   });
 
   it('keeps the resizable layout ID distinct from the controlled Artifact region', async () => {

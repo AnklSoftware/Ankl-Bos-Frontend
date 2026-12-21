@@ -283,6 +283,10 @@ export const forkConversation = () => `${conversationsRoot}/fork`;
 
 export const duplicateConversation = () => `${conversationsRoot}/duplicate`;
 
+export const pages = () => `${BASE_URL}/api/pages`;
+
+export const page = (pageId: string) => `${pages()}/${encodeURIComponent(pageId)}`;
+
 export const projectsRoot = `${BASE_URL}/api/projects`;
 
 export const projects = (params: q.ProjectListParams = {}) => {

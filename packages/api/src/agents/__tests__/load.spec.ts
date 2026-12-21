@@ -1394,6 +1394,33 @@ describe('loadAgent', () => {
       expect(result?.artifacts).toBe('default');
     });
 
+    test.each([
+      ['a user off', { artifacts: '' }, undefined, ''],
+      ['a spec off', {}, false, ''],
+      ['an unset mode', {}, undefined, undefined],
+    ])(
+      'keeps %s distinct for the configured fallback',
+      async (_label, ephemeral, specValue, expected) => {
+        const req = hiddenReq(ephemeral);
+        const spec = (req.config as unknown as { modelSpecs: { list: Record<string, unknown>[] } })
+          .modelSpecs.list[0];
+        spec.artifacts = specValue;
+
+        const result = await loadAgent(
+          {
+            req,
+            spec: 'hidden-spec',
+            agent_id: EPHEMERAL_AGENT_ID as string,
+            endpoint: 'openai',
+            model_parameters: { model: 'gpt-4' } as unknown as AgentModelParameters,
+          },
+          deps,
+        );
+
+        expect(result?.artifacts).toBe(expected);
+      },
+    );
+
     test('a hidden spec leaves capabilities it does not configure to the request', async () => {
       const req = hiddenReq({ file_search: true });
       const spec = (req.config as unknown as { modelSpecs: { list: Record<string, unknown>[] } })
